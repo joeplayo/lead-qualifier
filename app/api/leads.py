@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import (
+    AIRepDecision,
+    ConversationMessage,
     ExternalContactMap,
     Lead,
     LeadActivity,
@@ -15,15 +17,20 @@ from app.models import (
     LeadLifecycle,
     Membership,
     Organization,
+    User,
     OutreachEnrollment,
     OutreachTask,
     QualificationJob,
 )
 from app.schemas import (
+    BulkLeadAssign,
+    BulkLeadIds,
+    BulkLeadResult,
     LeadCreate,
     LeadDeleteResult,
     LeadDedupeResult,
     LeadDetailRead,
+    LeadInboxRead,
     LeadRead,
     LeadStats,
     LeadUpdate,
@@ -33,6 +40,7 @@ from app.security import get_principal
 from app.services.access import can_manage_user, lead_is_visible, normalized_role, visible_lead_ids_subquery
 from app.services.leadops import dedupe_lead, ensure_lead_state, record_activity
 from app.services.outreach import maybe_autopilot_after_qualification
+from app.services.ai_rep import start_ai_rep
 from app.services.profiles import active_profile_for_org, profile_payload
 from app.services.provider import ProviderError
 from app.services.qualifier import qualify
@@ -113,6 +121,8 @@ def _delete_lead_graph(db: Session, lead: Lead) -> None:
     when the database was originally created.
     """
     lead_id = lead.id
+    db.execute(delete(AIRepDecision).where(AIRepDecision.lead_id == lead_id))
+    db.execute(delete(ConversationMessage).where(ConversationMessage.lead_id == lead_id))
     db.execute(delete(OutreachTask).where(OutreachTask.lead_id == lead_id))
     db.execute(delete(OutreachEnrollment).where(OutreachEnrollment.lead_id == lead_id))
     db.execute(delete(ExternalContactMap).where(ExternalContactMap.lead_id == lead_id))
@@ -271,6 +281,213 @@ def lead_stats(principal=Depends(get_principal), db: Session = Depends(get_db)):
         cold=cold,
         pending=pending,
         average_score=round(float(average_score), 1) if average_score is not None else None,
+    )
+
+
+
+@router.get("/inbox", response_model=list[LeadInboxRead])
+def lead_inbox(
+    limit: int = Query(default=100, ge=1, le=250),
+    offset: int = Query(default=0, ge=0),
+    status: str | None = Query(default=None, pattern="^(Hot|Warm|Cold)$"),
+    source: str | None = Query(default=None, max_length=120),
+    q: str | None = Query(default=None, max_length=200),
+    sort_by: str = Query(
+        default="created_at",
+        pattern="^(created_at|score|status|source|name|owner|last_contact_at|next_followup_at)$",
+    ),
+    sort_dir: str = Query(default="desc", pattern="^(asc|desc)$"),
+    principal=Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    org = principal.organization
+    stmt = (
+        select(Lead, LeadAssignment, LeadLifecycle, User)
+        .outerjoin(LeadAssignment, LeadAssignment.lead_id == Lead.id)
+        .outerjoin(LeadLifecycle, LeadLifecycle.lead_id == Lead.id)
+        .outerjoin(User, User.id == LeadAssignment.owner_user_id)
+        .where(Lead.organization_id == org.id)
+    )
+    stmt = _scope_stmt(stmt, db, principal)
+    if status:
+        stmt = stmt.where(Lead.status == status)
+    if source:
+        stmt = stmt.where(Lead.source == source)
+    if q and q.strip():
+        needle = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Lead.name.ilike(needle),
+                Lead.company.ilike(needle),
+                Lead.email.ilike(needle),
+                Lead.phone.ilike(needle),
+                Lead.source.ilike(needle),
+                Lead.notes.ilike(needle),
+            )
+        )
+
+    sort_map = {
+        "created_at": Lead.created_at,
+        "score": Lead.score,
+        "status": Lead.status,
+        "source": Lead.source,
+        "name": Lead.name,
+        "owner": User.email,
+        "last_contact_at": LeadLifecycle.last_contact_at,
+        "next_followup_at": LeadLifecycle.next_followup_at,
+    }
+    sort_col = sort_map[sort_by]
+    ordering = sort_col.asc() if sort_dir == "asc" else sort_col.desc()
+    rows = db.execute(
+        stmt.order_by(ordering, Lead.created_at.desc()).offset(offset).limit(limit)
+    ).all()
+
+    result: list[LeadInboxRead] = []
+    for lead, assignment, lifecycle, owner in rows:
+        base = LeadRead.model_validate(lead).model_dump()
+        result.append(
+            LeadInboxRead(
+                **base,
+                owner_user_id=assignment.owner_user_id if assignment else None,
+                owner_email=owner.email if owner else None,
+                stage=lifecycle.stage if lifecycle else None,
+                automation_state=lifecycle.automation_state if lifecycle else None,
+                handoff_reason=lifecycle.handoff_reason if lifecycle else None,
+                last_contact_at=lifecycle.last_contact_at if lifecycle else None,
+                next_followup_at=lifecycle.next_followup_at if lifecycle else None,
+            )
+        )
+    return result
+
+
+@router.post("/bulk/delete", response_model=BulkLeadResult)
+def bulk_delete_leads(
+    payload: BulkLeadIds,
+    principal=Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    _require_manual_manage(principal)
+    succeeded: list[str] = []
+    for lead_id in dict.fromkeys(payload.lead_ids):
+        lead = db.scalar(
+            select(Lead).where(
+                Lead.id == lead_id,
+                Lead.organization_id == principal.organization.id,
+            )
+        )
+        if not lead or not lead_is_visible(db, principal, lead):
+            continue
+        _delete_lead_graph(db, lead)
+        succeeded.append(lead_id)
+    db.commit()
+    return BulkLeadResult(
+        requested=len(payload.lead_ids),
+        succeeded=len(succeeded),
+        skipped=len(payload.lead_ids) - len(succeeded),
+        lead_ids=succeeded,
+    )
+
+
+@router.post("/bulk/assign", response_model=BulkLeadResult)
+def bulk_assign_leads(
+    payload: BulkLeadAssign,
+    principal=Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    _require_manual_manage(principal)
+    owner_user_id = payload.owner_user_id or None
+    if owner_user_id:
+        membership = db.scalar(
+            select(Membership).where(
+                Membership.organization_id == principal.organization.id,
+                Membership.user_id == owner_user_id,
+            )
+        )
+        if not membership:
+            raise HTTPException(status_code=422, detail="Owner must be a user in this organization")
+        if normalized_role(principal.role) == "manager" and not can_manage_user(db, principal, owner_user_id):
+            raise HTTPException(status_code=403, detail="Managers may only assign leads within their reporting tree")
+
+    succeeded: list[str] = []
+    for lead_id in dict.fromkeys(payload.lead_ids):
+        lead = db.scalar(
+            select(Lead).where(
+                Lead.id == lead_id,
+                Lead.organization_id == principal.organization.id,
+            )
+        )
+        if not lead or not lead_is_visible(db, principal, lead):
+            continue
+        assignment, _ = ensure_lead_state(db, lead)
+        assignment.owner_user_id = owner_user_id
+        assignment.assigned_by_user_id = principal.user.id if principal.user else None
+        record_activity(
+            db,
+            lead,
+            "lead.bulk_assigned",
+            "Lead assignment updated in bulk",
+            actor_user_id=principal.user.id if principal.user else None,
+            payload={"owner_user_id": owner_user_id},
+        )
+        succeeded.append(lead_id)
+    db.commit()
+    return BulkLeadResult(
+        requested=len(payload.lead_ids),
+        succeeded=len(succeeded),
+        skipped=len(payload.lead_ids) - len(succeeded),
+        lead_ids=succeeded,
+    )
+
+
+@router.post("/bulk/requalify", response_model=BulkLeadResult)
+def bulk_requalify_leads(
+    payload: BulkLeadIds,
+    principal=Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    succeeded: list[str] = []
+    for lead_id in dict.fromkeys(payload.lead_ids):
+        lead = db.scalar(
+            select(Lead).where(
+                Lead.id == lead_id,
+                Lead.organization_id == principal.organization.id,
+            )
+        )
+        if not lead or not lead_is_visible(db, principal, lead):
+            continue
+        _qualify_record(db, principal.organization, lead)
+        succeeded.append(lead_id)
+    return BulkLeadResult(
+        requested=len(payload.lead_ids),
+        succeeded=len(succeeded),
+        skipped=len(payload.lead_ids) - len(succeeded),
+        lead_ids=succeeded,
+    )
+
+
+@router.post("/bulk/ai-rep/start", response_model=BulkLeadResult)
+def bulk_start_ai_rep(
+    payload: BulkLeadIds,
+    principal=Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    succeeded: list[str] = []
+    for lead_id in dict.fromkeys(payload.lead_ids):
+        lead = db.scalar(
+            select(Lead).where(
+                Lead.id == lead_id,
+                Lead.organization_id == principal.organization.id,
+            )
+        )
+        if not lead or not lead_is_visible(db, principal, lead):
+            continue
+        start_ai_rep(db, lead)
+        succeeded.append(lead_id)
+    return BulkLeadResult(
+        requested=len(payload.lead_ids),
+        succeeded=len(succeeded),
+        skipped=len(payload.lead_ids) - len(succeeded),
+        lead_ids=succeeded,
     )
 
 

@@ -1,18 +1,21 @@
-# Secrets
 .env
-credentials.env
+*.db
+__pycache__/
+.pytest_cache/
+.venv/
+credentials/
 
 # Python
-.venv/
-venv/
 __pycache__/
-*.py[cod]
+*.pyc
+.pytest_cache/
+.venv/
 
-# Local databases and lead data
+# Secrets and local data
+.env
+.env.*
+!.env.example
 *.db
-*.sqlite
-*.sqlite3
 
-# Logs and system files
-*.log
+# macOS
 .DS_Store

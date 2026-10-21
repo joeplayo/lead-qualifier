@@ -28,6 +28,19 @@ class Settings:
     qualification_max_attempts: int = int(os.getenv("QUALIFICATION_MAX_ATTEMPTS", "3"))
     notification_timeout_seconds: float = float(os.getenv("NOTIFICATION_TIMEOUT_SECONDS", "10"))
 
+    email_credentials_key: str | None = os.getenv("EMAIL_CREDENTIALS_KEY")
+    email_oauth_state_secret: str | None = os.getenv("EMAIL_OAUTH_STATE_SECRET")
+    email_reply_token_secret: str | None = os.getenv("EMAIL_REPLY_TOKEN_SECRET")
+    email_http_timeout_seconds: float = float(os.getenv("EMAIL_HTTP_TIMEOUT_SECONDS", "20"))
+    postmark_inbound_domain: str | None = os.getenv("POSTMARK_INBOUND_DOMAIN")
+    google_client_id: str | None = os.getenv("GOOGLE_CLIENT_ID")
+    google_client_secret: str | None = os.getenv("GOOGLE_CLIENT_SECRET")
+    google_redirect_uri: str = os.getenv(
+        "GOOGLE_REDIRECT_URI",
+        os.getenv("APP_BASE_URL", "http://localhost:8000").rstrip("/") + "/api/v1/email/gmail/callback",
+    )
+    gmail_poll_seconds: int = int(os.getenv("GMAIL_POLL_SECONDS", "30"))
+
     # Local/dev superuser bootstrap. Disabled automatically for non-SQLite deployments
     # by the bootstrap service unless explicitly managed via the bootstrap script.
     bootstrap_superuser_enabled: bool = os.getenv("BOOTSTRAP_SUPERUSER_ENABLED", "true").lower() == "true"

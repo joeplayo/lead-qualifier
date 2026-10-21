@@ -1,15 +1,71 @@
-# LeadLift v0.6.4 — AI lead qualification, nurture, and revenue automation SaaS
+# LeadLift v0.7.1 — behavior-driven AI inside-sales + email automation
 
 LeadLift is a vertical-agnostic lead qualification platform. Roofing can be the first go-to-market preset, but qualification logic is tenant configuration rather than hard-coded industry behavior.
 
 
-## v0.6.4 dashboard experience refresh
+## v0.7.1 email automation
 
-- Dashboard-first sales workspace with pipeline KPIs and a priority work queue.
-- Simplified navigation: Dashboard, Leads, AI Rep, Activity, Imports & CRM, Team, and Settings.
-- Cleaner enterprise SaaS visual system with a dark navigation rail and bright working canvas.
-- Dashboard surfaces current hot leads, recommended next actions, and leads needing review.
-- Preserves the v0.6.3 lead-management permissions, editable lead drawer, duplicate cleanup, and backend behavior.
+V0.7.1 adds a provider-backed email layer to the V7 AI Sales Rep while keeping sandbox mode available.
+
+- **Postmark** is the production-oriented transport.
+- **Gmail OAuth** is available for low-volume testing with a normal consumer Gmail account; Google Workspace is not required.
+- Postmark and Gmail connections can coexist; one is selected for outbound delivery at a time.
+- Provider credentials are encrypted at rest using `EMAIL_CREDENTIALS_KEY`.
+- Postmark inbound webhooks and Gmail inbox polling feed real replies into the same V7 `observe -> reason -> act -> wait -> reassess` loop.
+- Mode **A** drafts every AI email, mode **B** auto-sends proactive follow-ups but requires approval for AI-authored replies, and mode **C** allows two-way autonomous email until deterministic stop/handoff rules fire.
+- Auto-replies are recorded without triggering the AI, and Message-ID/In-Reply-To plus signed Postmark Reply-To tokens are used to recover thread/lead context.
+- Delivery, bounce, and complaint events update conversation delivery state.
+
+See `docs/V7_1_EMAIL_AUTOMATION.md` for setup details.
+
+
+
+## v0.7.0 operational beta — AI Sales Rep
+
+V7 shifts LeadLift from fixed nurture cadences toward a behavior-driven AI inside-sales loop.
+
+The AI Sales Rep now:
+
+- observes the lead record, qualification result, lifecycle state, recent activity, and conversation history;
+- reasons about one next action at a time: **send**, **wait**, **handoff**, or **stop**;
+- uses deterministic safety rules for opt-outs, human requests, buying-intent handoff, contact caps, and minimum contact gaps;
+- stores every decision and sandbox conversation message;
+- automatically schedules a future reasoning checkpoint instead of blindly advancing through a fixed drip sequence;
+- pauses and creates a human handoff when buying intent or a human request is detected;
+- can be tested with simulated email/SMS replies from the dashboard;
+- defaults to **sandbox mode**; v0.7.1 can enable real email only after an active provider is connected. Live SMS is still not implemented.
+
+The Lead Inbox also adds select-all, bulk AI Rep start, bulk requalification, bulk assignment, bulk delete, owner/lifecycle visibility, and server-side sorting by created date, score, status, source, owner, last contact, or next follow-up.
+
+### Recommended Mac test flow
+
+Terminal 1:
+
+```bash
+cd /path/to/leadlift-saas-v7
+source .venv/bin/activate
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Terminal 2:
+
+```bash
+cd /path/to/leadlift-saas-v7
+source .venv/bin/activate
+python -m app.worker
+```
+
+Open `http://127.0.0.1:8000/dashboard/`, then:
+
+1. Import or create a Warm/Cold test lead.
+2. Open **AI Sales Rep**.
+3. Add approved company context and save guardrails.
+4. Choose the test lead and click **Start AI Rep**.
+5. Keep the worker running; the AI will make a sandbox decision and write a simulated message or wait/handoff decision.
+6. Feed a simulated reply such as `Still interested, but follow up next month` or `Yes, I'm ready to buy`.
+7. Refresh the AI Sales Rep view to inspect how the plan changed.
+
+V0.7.1 unlocks live email after an active provider is connected. Live SMS remains intentionally unavailable.
 
 ## v0.6.3 lead-management hotfix
 

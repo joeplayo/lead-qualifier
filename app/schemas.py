@@ -311,3 +311,51 @@ class LeadOpsRead(BaseModel):
     last_contact_at: datetime | None
     next_followup_at: datetime | None
 
+
+
+class LeadInboxRead(LeadRead):
+    owner_user_id: str | None = None
+    owner_email: str | None = None
+    stage: str | None = None
+    automation_state: str | None = None
+    handoff_reason: str | None = None
+    last_contact_at: datetime | None = None
+    next_followup_at: datetime | None = None
+
+
+class BulkLeadIds(BaseModel):
+    lead_ids: list[str] = Field(min_length=1, max_length=250)
+
+
+class BulkLeadAssign(BulkLeadIds):
+    owner_user_id: str | None = None
+
+
+class BulkLeadResult(BaseModel):
+    requested: int
+    succeeded: int
+    skipped: int
+    lead_ids: list[str] = Field(default_factory=list)
+
+
+class AIRepSettingsUpdate(BaseModel):
+    enabled: bool | None = None
+    sandbox_mode: bool | None = None
+    company_context: str | None = Field(default=None, max_length=12000)
+    tone: str | None = Field(default=None, max_length=80)
+    min_contact_gap_hours: int | None = Field(default=None, ge=1, le=168)
+    max_contacts_per_7_days: int | None = Field(default=None, ge=1, le=20)
+
+
+class AIRepSettingsRead(BaseModel):
+    enabled: bool
+    sandbox_mode: bool
+    company_context: str
+    tone: str
+    min_contact_gap_hours: int
+    max_contacts_per_7_days: int
+
+
+class SimulatedReplyRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=8000)
+    channel: str = Field(default="email", pattern="^(email|sms)$")

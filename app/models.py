@@ -344,3 +344,107 @@ class ImportBatch(Base):
     created_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+
+
+class AIRepSettings(Base):
+    __tablename__ = "ai_rep_settings"
+    __table_args__ = (UniqueConstraint("organization_id", name="uq_ai_rep_settings_org"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    sandbox_mode: Mapped[bool] = mapped_column(Boolean, default=True)
+    company_context: Mapped[str] = mapped_column(Text, default="")
+    tone: Mapped[str] = mapped_column(String(80), default="concise, helpful, professional")
+    min_contact_gap_hours: Mapped[int] = mapped_column(Integer, default=12)
+    max_contacts_per_7_days: Mapped[int] = mapped_column(Integer, default=5)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ConversationMessage(Base):
+    __tablename__ = "conversation_messages"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    lead_id: Mapped[str] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"), index=True)
+    direction: Mapped[str] = mapped_column(String(16), index=True)  # inbound | outbound
+    channel: Mapped[str] = mapped_column(String(30), index=True)
+    body: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(30), default="simulated", index=True)
+    sandbox: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    provider_message_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class AIRepDecision(Base):
+    __tablename__ = "ai_rep_decisions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    lead_id: Mapped[str] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"), index=True)
+    trigger: Mapped[str] = mapped_column(String(40), default="timer", index=True)
+    action: Mapped[str] = mapped_column(String(40), default="wait", index=True)
+    channel: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    message_body: Mapped[str] = mapped_column(Text, default="")
+    wait_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    confidence: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    raw_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+class EmailConnection(Base):
+    __tablename__ = "email_connections"
+    __table_args__ = (UniqueConstraint("organization_id", "provider", name="uq_email_connection_org_provider"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    provider: Mapped[str] = mapped_column(String(30), index=True)  # postmark | gmail
+    sender_email: Mapped[str] = mapped_column(String(320), nullable=False)
+    sender_name: Mapped[str] = mapped_column(String(200), default="")
+    autonomy_mode: Mapped[str] = mapped_column(String(40), default="approval_on_reply", index=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    selected: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    credentials_encrypted: Mapped[str] = mapped_column(Text, default="")
+    webhook_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class EmailDraft(Base):
+    __tablename__ = "email_drafts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    lead_id: Mapped[str] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"), index=True)
+    conversation_message_id: Mapped[str] = mapped_column(ForeignKey("conversation_messages.id", ondelete="CASCADE"), unique=True, index=True)
+    ai_rep_decision_id: Mapped[str | None] = mapped_column(ForeignKey("ai_rep_decisions.id", ondelete="SET NULL"), nullable=True)
+    subject: Mapped[str] = mapped_column(String(300), default="Following up")
+    body: Mapped[str] = mapped_column(Text, default="")
+    wait_minutes: Mapped[int] = mapped_column(Integer, default=1440)
+    status: Mapped[str] = mapped_column(String(30), default="pending", index=True)  # pending | approved | rejected | sent | failed
+    reviewed_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    review_note: Mapped[str] = mapped_column(Text, default="")
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class EmailInboundReceipt(Base):
+    __tablename__ = "email_inbound_receipts"
+    __table_args__ = (
+        UniqueConstraint("connection_id", "provider_event_id", name="uq_email_inbound_event"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    connection_id: Mapped[str] = mapped_column(ForeignKey("email_connections.id", ondelete="CASCADE"), index=True)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    lead_id: Mapped[str | None] = mapped_column(ForeignKey("leads.id", ondelete="SET NULL"), nullable=True, index=True)
+    provider_event_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    message_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    sender_email: Mapped[str] = mapped_column(String(320), default="")
+    subject: Mapped[str] = mapped_column(String(300), default="")
+    auto_reply: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+

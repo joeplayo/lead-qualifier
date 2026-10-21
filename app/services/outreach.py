@@ -197,7 +197,7 @@ def pause_for_handoff(db: Session, lead: Lead, reason: str, *, channel: str | No
     tasks = list(db.scalars(
         select(OutreachTask).where(
             OutreachTask.lead_id == lead.id,
-            OutreachTask.status.in_(("queued", "approved")),
+            OutreachTask.status.in_(("queued", "approved", "ai_queued")),
         )
     ).all())
     for task in tasks:
@@ -215,17 +215,15 @@ def pause_for_handoff(db: Session, lead: Lead, reason: str, *, channel: str | No
 
 
 def maybe_autopilot_after_qualification(db: Session, lead: Lead) -> None:
-    _, lifecycle = ensure_lead_state(db, lead)
-    if lead.status == "Hot":
-        pause_for_handoff(db, lead, "Lead qualified as Hot")
-        lifecycle = db.scalar(select(LeadLifecycle).where(LeadLifecycle.lead_id == lead.id))
-        if lifecycle:
-            lifecycle.stage = "hot"
-            db.commit()
-        return
+    """Start V7's behavior-driven AI Sales Rep after qualification.
 
-    seq = create_default_sequence(db, lead.organization_id)
-    enroll_lead(db, seq, lead)
+    The legacy cadence/agent queue remains available through the API for
+    compatibility, but newly qualified leads are worked by the reasoning loop
+    rather than being forced through a fixed sequence.
+    """
+    from app.services.ai_rep import start_ai_rep
+
+    start_ai_rep(db, lead)
 
 
 def claim_due_task(db: Session, access: AgentAccessToken, channel: str | None = None) -> OutreachTask | None:

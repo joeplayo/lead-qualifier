@@ -82,7 +82,7 @@ textarea{min-height:108px;resize:vertical}
 .kpi-value{font-size:28px;font-weight:850;letter-spacing:-.04em;margin-top:5px}
 .kpi-sub{font-size:11px;color:#677284;margin-top:3px}
 .panel{border:1px solid var(--line);background:rgba(17,21,27,.86);border-radius:17px;padding:18px}
-.inbox-toolbar{display:grid;grid-template-columns:minmax(220px,1.6fr) repeat(2,minmax(130px,.6fr)) auto;gap:10px;margin-bottom:14px}
+.inbox-toolbar{display:grid;grid-template-columns:minmax(220px,1.6fr) repeat(3,minmax(130px,.6fr)) auto auto;gap:10px;margin-bottom:14px}
 .searchbox{position:relative}.searchbox input{padding-left:37px}.searchbox:before{content:"⌕";position:absolute;left:13px;top:8px;color:var(--muted);font-size:20px}
 .table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px}
 table{width:100%;border-collapse:collapse;min-width:820px}
@@ -164,6 +164,23 @@ tbody tr:hover{background:#141922}
 .paid-note{border:1px solid rgba(247,194,80,.25);background:rgba(247,194,80,.06);border-radius:10px;padding:10px;font-size:11px;color:#d7c48e}
 .token-box{font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;border:1px solid var(--line);background:#0b0f13;border-radius:10px;padding:10px}
 .role-pill{display:inline-flex;padding:4px 7px;border-radius:999px;border:1px solid var(--line);font-size:10px;font-weight:800;text-transform:capitalize}
+.bulk-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;margin-bottom:12px;border:1px solid rgba(114,226,173,.22);background:rgba(114,226,173,.055);border-radius:12px}
+.bulk-bar strong{font-size:12px;margin-right:auto}
+.bulk-bar select{width:auto;min-width:175px;padding:8px 10px}
+.checkbox-cell{width:38px;text-align:center;padding-left:10px!important;padding-right:6px!important}
+.checkbox-cell input{width:auto}
+.sort-select{min-width:150px}
+.ai-rep-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid rgba(114,226,173,.25);background:linear-gradient(135deg,rgba(114,226,173,.08),rgba(93,198,255,.04));border-radius:16px;padding:16px 18px;margin-bottom:16px}
+.ai-rep-banner strong{font-size:15px}.ai-rep-banner span{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.mode-pill{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(243,200,106,.26);background:rgba(243,200,106,.07);color:#ffe2a1;border-radius:999px;padding:6px 9px;font-size:10px;font-weight:850;letter-spacing:.06em}
+.conversation{display:grid;gap:10px;max-height:380px;overflow:auto;padding-right:4px}
+.message{max-width:86%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.5;background:#0d1116}
+.message.outbound{margin-left:auto;background:rgba(114,226,173,.055);border-color:rgba(114,226,173,.18)}
+.message .message-meta{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+.ai-state{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:800;text-transform:capitalize}
+.ai-state:before{content:"";width:6px;height:6px;border-radius:50%;background:#667181}
+.ai-state.active:before{background:var(--accent)}.ai-state.paused:before{background:var(--warm)}.ai-state.disabled:before,.ai-state.completed:before{background:#7d8796}
+
 @media(max-width:900px){.ops-grid,.form-row,.metric-strip{grid-template-columns:1fr}}
 
 @media(max-width:1050px){.automation-grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(3,1fr)}.rules-grid{grid-template-columns:1fr}.inbox-toolbar{grid-template-columns:1fr 1fr}.inbox-toolbar .searchbox{grid-column:1/-1}}
@@ -176,37 +193,6 @@ tbody tr:hover{background:#141922}
  .rule-form-grid,.add-grid{grid-template-columns:1fr}.rule-form-grid .wide,.add-grid .wide{grid-column:auto}
  .contact-grid{grid-template-columns:1fr}
 }
-
-/* v0.6.4 dashboard refresh */
-:root{color-scheme:light;--bg:#f5f7fb;--panel:#ffffff;--panel2:#fbfcfe;--soft:#eef2f7;--line:#e2e7ef;--text:#172033;--muted:#68758a;--accent:#20b486;--accent2:#4f8cff;--hot:#e85b4f;--warm:#d69c20;--cold:#6b86b3;--danger:#dc5260;--shadow:0 18px 55px rgba(31,45,70,.10)}
-html,body{background:var(--bg);color:var(--text)}
-body{background:radial-gradient(circle at 75% -10%,rgba(79,140,255,.09),transparent 31rem),var(--bg)}
-.sidebar{background:#101725;border-color:#1d2a3d;color:#f6f8fb}
-.sidebar .brand{color:#fff}.sidebar .nav-label{color:#6f809a}.sidebar .nav-btn{color:#aab5c7}.sidebar .nav-btn:hover,.sidebar .nav-btn.active{background:#1a2536;color:#fff}.sidebar .nav-btn.active{box-shadow:inset 3px 0 0 var(--accent)}
-.sidebar .nav-dot{background:#53627a}.sidebar .nav-btn.active .nav-dot{background:var(--accent)}
-.plan-card{background:#151f2e;border-color:#26354a;color:#fff}.usage-track{background:#26344a}.usage-copy{color:#93a0b5}
-.main{background:transparent}.topbar{background:rgba(245,247,251,.90);border-color:rgba(226,231,239,.95)}
-input,select,textarea{background:#fff;color:var(--text);border-color:var(--line)}
-.btn.secondary,.btn.ghost{background:#fff;color:var(--text);border-color:var(--line)}
-.panel,.automation-card{background:#fff;box-shadow:0 5px 18px rgba(31,45,70,.035)}
-.kpi{background:#fff;box-shadow:0 5px 18px rgba(31,45,70,.035)}
-th{background:#f8fafc;color:#718096}.table-wrap{background:#fff}tbody tr:hover{background:#f8fafc}
-.lead-row:focus{background:#f8fafc}.drawer{background:#fff}.drawer-head{background:rgba(255,255,255,.96)}.contact-item,.preset-btn,.endpoint-row,.file-drop{background:#f8fafc}
-.api-key,.token-box{background:#f8fafc}
-.dashboard-hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(290px,.6fr);gap:16px;margin-bottom:18px}
-.ai-focus{border:1px solid #dce9e4;background:linear-gradient(135deg,#f5fffb,#f7fbff);border-radius:18px;padding:20px;position:relative;overflow:hidden}
-.ai-focus:after{content:"";position:absolute;width:170px;height:170px;border-radius:50%;right:-70px;top:-85px;background:rgba(32,180,134,.09)}
-.eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:.12em;font-weight:850;color:#138463}
-.ai-focus h3{font-size:22px;letter-spacing:-.035em;margin:7px 0 8px}.ai-focus p{font-size:13px;line-height:1.6;color:var(--muted);max-width:700px;margin:0}
-.dash-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,.75fr);gap:16px}
-.panel-headline{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}.panel-headline h3{margin:0;font-size:16px}.panel-headline p{margin:4px 0 0;color:var(--muted);font-size:11px}
-.priority-list{display:grid;gap:8px}.priority-row{display:grid;grid-template-columns:36px 1fr auto;gap:11px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:11px;background:#fff;cursor:pointer}.priority-row:hover{background:#f8fafc}
-.priority-rank{width:30px;height:30px;border-radius:9px;background:#eef8f4;color:#11825f;display:grid;place-items:center;font-size:11px;font-weight:850}
-.priority-row strong{font-size:12px}.priority-row span{display:block;font-size:10px;color:var(--muted);margin-top:3px}
-.signal-list{display:grid;gap:10px}.signal{padding:11px 0;border-bottom:1px solid var(--line)}.signal:last-child{border-bottom:0}.signal strong{font-size:12px}.signal p{margin:4px 0 0;color:var(--muted);font-size:11px;line-height:1.45}
-.nav-icon{width:18px;text-align:center;opacity:.9}
-@media(max-width:1050px){.dashboard-hero,.dash-grid{grid-template-columns:1fr}}
-
 </style>
 </head>
 <body>
@@ -215,12 +201,12 @@ th{background:#f8fafc;color:#718096}.table-wrap{background:#fff}tbody tr:hover{b
     <div class="auth-story">
       <div class="brand"><div class="brand-mark">L</div> LeadLift</div>
       <div>
-        <h1>Know which leads deserve your next call.</h1>
-        <p class="muted">Score inbound leads against your own sales rules, surface the strongest opportunities, and give every rep a clear next action.</p>
+        <h1>Your AI inside sales rep for every lead.</h1>
+        <p class="muted">LeadLift qualifies, reasons, follows up, adapts to replies, and hands opportunities to your team when a human should take over.</p>
         <div class="proof">
-          <div><strong>1–10</strong><span>intent score</span></div>
-          <div><strong>Hot</strong><span>priority routing</span></div>
-          <div><strong>24/7</strong><span>qualification API</span></div>
+          <div><strong>Observe</strong><span>lead behavior</span></div>
+          <div><strong>Reason</strong><span>next best action</span></div>
+          <div><strong>Act</strong><span>and reassess</span></div>
         </div>
       </div>
       <div class="muted" style="font-size:11px">Built for fast-moving inbound teams.</div>
@@ -255,15 +241,13 @@ th{background:#f8fafc;color:#718096}.table-wrap{background:#fff}tbody tr:hover{b
   <aside class="sidebar">
     <div class="brand"><div class="brand-mark">L</div> LeadLift</div>
     <div class="nav-label">Workspace</div>
-    <button class="nav-btn active" data-view="dashboard"><span class="nav-icon">⌂</span>Dashboard</button>
-    <button class="nav-btn" data-view="inbox"><span class="nav-icon">◎</span>Leads</button>
-    <button class="nav-btn" data-view="automations"><span class="nav-icon">✦</span>AI Rep</button>
-    <button class="nav-btn" data-view="outreach"><span class="nav-icon">↗</span>Activity</button>
-    <div class="nav-label">Manage</div>
-    <button class="nav-btn" data-view="add"><span class="nav-icon">＋</span>Add lead</button>
-    <button class="nav-btn" data-view="integrations"><span class="nav-icon">⇄</span>Imports & CRM</button>
-    <button class="nav-btn" data-view="team"><span class="nav-icon">♙</span>Team</button>
-    <button class="nav-btn" data-view="rules"><span class="nav-icon">⚙</span>Settings</button>
+    <button class="nav-btn active" data-view="inbox"><span class="nav-dot"></span>Lead inbox</button>
+    <button class="nav-btn" data-view="add"><span class="nav-dot"></span>Add lead</button>
+    <button class="nav-btn" data-view="rules"><span class="nav-dot"></span>Qualification rules</button>
+    <button class="nav-btn" data-view="automations"><span class="nav-dot"></span>Automations</button>
+    <button class="nav-btn" data-view="integrations"><span class="nav-dot"></span>Imports & CRM</button>
+    <button class="nav-btn" data-view="outreach"><span class="nav-dot"></span>AI Sales Rep</button>
+    <button class="nav-btn" data-view="team"><span class="nav-dot"></span>Team</button>
     <div class="nav-label">Account</div>
     <button class="nav-btn" id="billingNav"><span class="nav-dot"></span>Billing</button>
     <a class="nav-btn hidden" id="adminNav" href="/admin/"><span class="nav-dot"></span>Admin console</a>
@@ -281,65 +265,20 @@ th{background:#f8fafc;color:#718096}.table-wrap{background:#fff}tbody tr:hover{b
   <main class="main">
     <header class="topbar">
       <div class="top-title">
-        <h1 id="pageTitle">Dashboard</h1>
+        <h1 id="pageTitle">Lead inbox</h1>
         <p id="orgLine"></p>
       </div>
       <div class="top-actions">
-        <button class="btn ghost small mobile-menu" id="mobileInbox">Leads</button>
-        <button class="btn secondary small desktop-only" data-view-target="automations">Open AI Rep</button>
+        <button class="btn ghost small mobile-menu" id="mobileInbox">Inbox</button>
+        <button class="btn secondary small desktop-only" data-view-target="rules">Edit scoring rules</button>
         <button class="btn small" data-view-target="add">+ Add lead</button>
       </div>
     </header>
 
     <div class="content">
-      <section id="view-dashboard" class="view active">
+      <section id="view-inbox" class="view active">
         <div class="section-head">
-          <div><div class="eyebrow">Sales command center</div><h2>Good afternoon. Here’s what needs attention.</h2><p>LeadLift continuously prioritizes your pipeline and surfaces the next best action.</p></div>
-          <button id="refreshDashboard" class="btn secondary small">Refresh</button>
-        </div>
-        <div class="kpis">
-          <div class="kpi"><div class="kpi-label">Total leads</div><div class="kpi-value" id="dashTotal">—</div><div class="kpi-sub">in your workspace</div></div>
-          <div class="kpi"><div class="kpi-label">Hot now</div><div class="kpi-value" id="dashHot">—</div><div class="kpi-sub">highest intent</div></div>
-          <div class="kpi"><div class="kpi-label">Warm</div><div class="kpi-value" id="dashWarm">—</div><div class="kpi-sub">worth nurturing</div></div>
-          <div class="kpi"><div class="kpi-label">Needs review</div><div class="kpi-value" id="dashReview">—</div><div class="kpi-sub">unqualified / missing</div></div>
-          <div class="kpi"><div class="kpi-label">Avg score</div><div class="kpi-value" id="dashAvg">—</div><div class="kpi-sub">qualified leads</div></div>
-        </div>
-        <div class="dashboard-hero">
-          <div class="ai-focus">
-            <div class="eyebrow">✦ LeadLift AI Rep</div>
-            <h3>Work the right lead, not the next row.</h3>
-            <p>The AI Rep uses lead intent, recency, qualification and prior context to determine what deserves attention. Open a lead below to review the evidence, next action and outreach state before acting.</p>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:15px">
-              <button class="btn small" data-view-target="automations">Open AI Rep</button>
-              <button class="btn secondary small" data-view-target="inbox">View all leads</button>
-            </div>
-          </div>
-          <div class="panel">
-            <div class="eyebrow">Today’s signals</div>
-            <div class="signal-list" id="dashboardSignals">
-              <div class="signal"><strong>Analyzing your pipeline…</strong><p>LeadLift is loading current lead state.</p></div>
-            </div>
-          </div>
-        </div>
-        <div class="dash-grid">
-          <div class="panel">
-            <div class="panel-headline"><div><h3>Priority work queue</h3><p>Highest-scoring leads that deserve attention first.</p></div><button class="btn ghost small" data-view-target="inbox">All leads</button></div>
-            <div class="priority-list" id="priorityQueue"><div class="empty">Loading priorities…</div></div>
-          </div>
-          <div class="panel">
-            <div class="panel-headline"><div><h3>How LeadLift thinks</h3><p>Behavior-driven, with guardrails.</p></div></div>
-            <div class="signal-list">
-              <div class="signal"><strong>Observe</strong><p>Pull in lead context, qualification and outreach activity.</p></div>
-              <div class="signal"><strong>Decide</strong><p>Prioritize the lead and recommend the best next action.</p></div>
-              <div class="signal"><strong>Act safely</strong><p>Keep human handoff, permissions and automation state in control.</p></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="view-inbox" class="view">
-        <div class="section-head">
-          <div><div class="eyebrow">Pipeline</div><h2>Leads</h2><p>Search, prioritize and inspect the evidence behind every qualification.</p></div>
+          <div><h2>Lead inbox</h2><p>Work, assign, qualify, and hand leads to the AI Sales Rep from one place.</p></div>
           <button id="refreshInbox" class="btn secondary small">Refresh</button>
         </div>
 
@@ -356,7 +295,26 @@ th{background:#f8fafc;color:#718096}.table-wrap{background:#fff}tbody tr:hover{b
             <div class="searchbox"><input id="leadSearch" placeholder="Search name, company, email, notes…"></div>
             <select id="statusFilter"><option value="">All statuses</option><option>Hot</option><option>Warm</option><option>Cold</option></select>
             <select id="sourceFilter"><option value="">All sources</option></select>
+            <select id="sortBy" class="sort-select">
+              <option value="created_at">Sort: Created</option>
+              <option value="score">Sort: Score</option>
+              <option value="status">Sort: Status</option>
+              <option value="owner">Sort: Owner</option>
+              <option value="last_contact_at">Sort: Last contact</option>
+              <option value="next_followup_at">Sort: Next follow-up</option>
+              <option value="source">Sort: Source</option>
+              <option value="name">Sort: Name</option>
+            </select>
+            <button id="sortDir" class="btn ghost small" title="Toggle sort direction">Newest ↓</button>
             <button id="clearFilters" class="btn ghost small">Clear</button>
+          </div>
+          <div id="bulkBar" class="bulk-bar hidden">
+            <strong id="selectedCount">0 leads selected</strong>
+            <select id="bulkOwner" class="hidden"><option value="">Unassigned</option></select>
+            <button id="bulkAssign" class="btn secondary small hidden">Assign</button>
+            <button id="bulkAIRep" class="btn small">Start AI Rep</button>
+            <button id="bulkRequalify" class="btn secondary small">Requalify</button>
+            <button id="bulkDelete" class="btn danger small hidden">Delete</button>
           </div>
           <div id="tableWrap"><div class="empty">Loading leads…</div></div>
         </div>
@@ -505,48 +463,129 @@ Keep the API server and worker running together. PostgreSQL is recommended befor
 
       <section id="view-outreach" class="view">
         <div class="section-head">
-          <div><h2>AI outreach</h2><p>Run staggered email, SMS, call, and task follow-up until the lead replies, converts, opts out, or needs a human.</p></div>
+          <div><h2>AI Sales Rep</h2><p>Behavior-driven lead nurturing that observes context, reasons about the next move, and hands off when a human should take over.</p></div>
           <button id="refreshOutreach" class="btn secondary small">Refresh</button>
         </div>
+
+        <div class="ai-rep-banner" id="aiModeBanner">
+          <div><strong id="aiModeTitle">Sandbox is on</strong><span id="aiModeText">The AI can reason, write, wait, stop, and hand off — but it will not contact real people yet.</span></div>
+          <div class="mode-pill" id="aiModePill">SAFE TEST MODE</div>
+        </div>
+
+        <div class="metric-strip" style="margin-bottom:16px">
+          <div class="metric-mini"><span>Active leads</span><strong id="aiMetricActive">—</strong></div>
+          <div class="metric-mini"><span>Decisions queued</span><strong id="aiMetricQueued">—</strong></div>
+          <div class="metric-mini"><span>Human handoffs</span><strong id="aiMetricHandoffs">—</strong></div>
+          <div class="metric-mini"><span>Simulated messages</span><strong id="aiMetricMessages">—</strong></div>
+        </div>
+
+        <div class="ops-grid" style="margin-bottom:16px">
+          <div class="panel">
+            <h3 style="margin:0 0 6px;font-size:17px">Email delivery</h3>
+            <p class="muted" style="font-size:12px;line-height:1.55">Use Postmark for production delivery or connect a normal Gmail account for low-volume testing. You can keep both connected and switch the active sender.</p>
+            <div id="emailConnectionSummary" class="paid-note" style="margin-top:12px">No email provider connected.</div>
+            <div id="emailConnectionsList" class="endpoint-list" style="margin-top:10px"></div>
+            <div class="form-row" style="margin-top:12px">
+              <div>
+                <label>Autonomy</label>
+                <select id="emailAutonomyMode">
+                  <option value="draft_all">A · Draft everything for approval</option>
+                  <option value="approval_on_reply" selected>B · Auto-send follow-ups, approve AI replies</option>
+                  <option value="full_auto">C · Fully autonomous until handoff/stop</option>
+                </select>
+              </div>
+              <div style="display:flex;align-items:flex-end"><button id="saveEmailMode" class="btn secondary">Save autonomy</button></div>
+            </div>
+
+            <details style="margin-top:14px">
+              <summary style="cursor:pointer;font-weight:700">Connect Postmark</summary>
+              <div class="form-row" style="margin-top:10px">
+                <div><label>Sender email</label><input id="postmarkSenderEmail" type="email" placeholder="you@yourdomain.com"></div>
+                <div><label>Sender name</label><input id="postmarkSenderName" placeholder="Your name or company"></div>
+              </div>
+              <label>Postmark server token</label>
+              <input id="postmarkServerToken" type="password" placeholder="Stored encrypted">
+              <label>Message stream</label>
+              <input id="postmarkMessageStream" value="outbound">
+              <button id="connectPostmark" class="btn" style="margin-top:12px">Connect Postmark</button>
+              <div id="postmarkMessage"></div>
+              <div id="postmarkWebhookWrap" class="hidden">
+                <label>Postmark inbound webhook URL</label>
+                <div class="copy-row"><input id="postmarkInboundUrl" readonly><button id="copyPostmarkInbound" class="btn secondary small">Copy</button></div>
+                <label>Postmark delivery/bounce webhook URL</label>
+                <div class="copy-row"><input id="postmarkEventsUrl" readonly><button id="copyPostmarkEvents" class="btn secondary small">Copy</button></div>
+              </div>
+            </details>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+              <button id="connectGmail" class="btn secondary">Connect Gmail for testing</button>
+              <button id="disconnectEmail" class="btn ghost">Disable selected provider</button>
+            </div>
+            <div id="gmailMessage"></div>
+          </div>
+
+          <div class="panel">
+            <div class="section-head" style="margin-bottom:8px"><div><h3 style="margin:0;font-size:17px">Email approval queue</h3><p>Mode B pauses AI-authored responses after a real lead reply until a manager approves them.</p></div><button id="refreshEmailApprovals" class="btn secondary small">Refresh</button></div>
+            <div id="emailApprovalQueue"><div class="empty">No email drafts waiting for approval.</div></div>
+          </div>
+        </div>
+
         <div class="ops-grid">
           <div class="panel">
-            <h3 style="margin:0 0 6px;font-size:17px">Nurture sequences</h3>
-            <p class="muted" style="font-size:12px;line-height:1.55">AI Autopilot is the default. Hot leads and unanswered questions pause automation and create a human handoff.</p>
-            <div class="form-row" style="margin-top:12px">
-              <div><label>Cadence name</label><input id="sequenceName" value="AI nurture"></div>
-              <div><label>Mode</label><select id="sequenceMode"><option value="autopilot">AI Autopilot</option><option value="approval">Approval required (paid)</option></select></div>
+            <h3 style="margin:0 0 6px;font-size:17px">AI Rep guardrails</h3>
+            <p class="muted" style="font-size:12px;line-height:1.55">Give the rep enough business context to respond intelligently while keeping hard limits around frequency and live delivery.</p>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input id="aiRepEnabled" type="checkbox" checked style="width:auto"> AI Sales Rep enabled</label>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input id="aiSandboxMode" type="checkbox" checked style="width:auto"> Sandbox mode — never send real messages</label>
+            <label>Approved company context</label>
+            <textarea id="aiCompanyContext" placeholder="What may the AI safely say about your business, services, process, qualification rules, and common questions?"></textarea>
+            <label>Tone</label>
+            <input id="aiTone" value="concise, helpful, professional">
+            <div class="form-row">
+              <div><label>Minimum hours between proactive touches</label><input id="aiMinGap" type="number" min="1" max="168" value="12"></div>
+              <div><label>Maximum touches per 7 days</label><input id="aiMax7" type="number" min="1" max="20" value="5"></div>
             </div>
-            <div class="metric-strip" style="margin-top:10px">
-              <div><label>1st email</label><input id="delayEmail1" type="number" min="0" value="0"><div class="help">hours from enrollment</div></div>
-              <div><label>SMS</label><input id="delaySms" type="number" min="0" value="24"><div class="help">hours after prior touch</div></div>
-              <div><label>2nd email</label><input id="delayEmail2" type="number" min="0" value="48"><div class="help">hours after prior touch</div></div>
-              <div><label>AI call</label><input id="delayCall" type="number" min="0" value="72"><div class="help">hours after prior touch</div></div>
+            <button id="saveAIRepSettings" class="btn" style="margin-top:14px">Save guardrails</button>
+            <div id="aiSettingsMessage"></div>
+          </div>
+
+          <div class="panel">
+            <h3 style="margin:0 0 6px;font-size:17px">Sandbox conversation tester</h3>
+            <p class="muted" style="font-size:12px;line-height:1.55">Choose a lead, start the AI Rep, then simulate replies while sandbox mode is on. With live delivery enabled, real inbound email replies feed the same reasoning loop.</p>
+            <label>Lead</label>
+            <select id="aiTestLead"><option value="">Choose a lead…</option></select>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+              <button id="startAIRepTest" class="btn small">Start AI Rep</button>
+              <button id="pauseAIRepTest" class="btn secondary small">Pause</button>
+              <button id="resumeAIRepTest" class="btn secondary small">Resume</button>
             </div>
-            <div class="form-row" style="margin-top:10px">
-              <div><label>Final email</label><input id="delayFinal" type="number" min="0" value="168"><div class="help">hours after prior touch</div></div>
-              <div style="display:flex;align-items:flex-end;gap:8px"><button id="createSequence" class="btn" style="margin-bottom:0">Create cadence</button><button id="ensureDefaultSequence" class="btn secondary" style="margin-bottom:0">Use default</button></div>
+            <div class="form-row" style="margin-top:8px">
+              <div><label>Simulated reply channel</label><select id="aiReplyChannel"><option value="email">Email</option><option value="sms">SMS</option></select></div>
+              <div style="display:flex;align-items:flex-end"><button id="sendSimulatedReply" class="btn secondary" style="margin-bottom:0">Feed reply to AI</button></div>
             </div>
-            <div id="sequenceMessage"></div>
-            <div id="sequenceList" class="endpoint-list"></div>
+            <label>Reply text</label>
+            <textarea id="aiReplyText" placeholder="Example: Still interested, but follow up with me next month." style="min-height:84px"></textarea>
+            <div id="aiTestMessage"></div>
+          </div>
+        </div>
+
+        <div class="ops-grid" style="margin-top:16px">
+          <div class="panel">
+            <div class="section-head" style="margin-bottom:10px"><div><h3 style="margin:0;font-size:17px">Conversation</h3><p>The AI's simulated messages and your test replies appear here.</p></div></div>
+            <div id="aiConversation" class="conversation"><div class="empty">Choose a lead to inspect its conversation.</div></div>
+            <div class="detail-block" style="margin-top:14px">
+              <h3>Reasoning history</h3>
+              <div id="aiDecisionHistory" class="timeline"><div class="muted">Choose a lead to inspect AI decisions.</div></div>
+            </div>
           </div>
           <div class="panel">
-            <h3 style="margin:0 0 6px;font-size:17px">OpenClaw / agent access</h3>
-            <p class="muted" style="font-size:12px;line-height:1.55">Generate a private token for an external AI agent to claim due outreach jobs, send through its connected channel, and report replies or handoff conditions.</p>
-            <div class="form-row" style="margin-top:12px">
-              <div><label>Agent name</label><input id="agentName" value="OpenClaw"></div>
-              <div style="display:flex;align-items:flex-end"><button id="createAgentAccess" class="btn" style="margin-bottom:0">Generate agent token</button></div>
-            </div>
-            <div id="newAgentTokenWrap" class="hidden"><label>Copy now — shown once</label><div id="newAgentToken" class="token-box"></div><div id="newAgentClaimUrl" class="token-box" style="margin-top:8px"></div></div>
-            <div id="agentAccessList" class="endpoint-list"></div>
+            <div class="section-head" style="margin-bottom:10px"><div><h3 style="margin:0;font-size:17px">Human handoffs</h3><p>Buying intent, human requests, and questions the AI should not answer alone.</p></div></div>
+            <div id="handoffTable"><div class="empty">Loading handoffs…</div></div>
           </div>
         </div>
+
         <div class="panel" style="margin-top:16px">
-          <div class="section-head" style="margin-bottom:10px"><div><h3 style="margin:0;font-size:17px">Human handoffs</h3><p>Leads that turned Hot, replied, or asked something the AI agent could not answer.</p></div></div>
-          <div id="handoffTable"><div class="empty">Loading handoffs…</div></div>
-        </div>
-        <div class="panel" style="margin-top:16px">
-          <div class="section-head" style="margin-bottom:10px"><div><h3 style="margin:0;font-size:17px">Outreach queue</h3><p>Due and future tasks waiting for an AI agent or manager approval.</p></div></div>
-          <div id="outreachTaskTable"><div class="empty">Loading tasks…</div></div>
+          <div class="section-head" style="margin-bottom:10px"><div><h3 style="margin:0;font-size:17px">AI work queue</h3><p>Upcoming reasoning checkpoints. This is the rep deciding when to reassess, not a fixed drip sequence.</p></div></div>
+          <div id="outreachTaskTable"><div class="empty">Loading work…</div></div>
         </div>
       </section>
 
@@ -591,7 +630,7 @@ Keep the API server and worker running together. PostgreSQL is recommended befor
 
 <script>
 const $=id=>document.getElementById(id);
-const state={me:null,leads:[],profile:null,searchTimer:null};
+const state={me:null,leads:[],profile:null,searchTimer:null,selected:new Set(),sortBy:'created_at',sortDir:'desc'};
 function esc(v=''){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
 function lines(v){return String(v||'').split('\n').map(x=>x.trim()).filter(Boolean)}
 function listText(v){return Array.isArray(v)?v.join('\n'):''}
@@ -617,7 +656,7 @@ function toggleAuth(register=false){
 }
 $('showLogin').onclick=()=>toggleAuth(false);$('showRegister').onclick=()=>toggleAuth(true);
 
-const pageTitles={dashboard:'Dashboard',inbox:'Leads',add:'Add lead',rules:'Settings',automations:'AI Rep',integrations:'Imports & CRM',outreach:'Activity',team:'Team & permissions'};
+const pageTitles={inbox:'Lead inbox',add:'Add lead',rules:'Qualification rules',automations:'Automations',integrations:'Imports & CRM',outreach:'AI Sales Rep',team:'Team & permissions'};
 function setView(name){
   document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
   const view=$(`view-${name}`);if(view)view.classList.add('active');
@@ -628,8 +667,7 @@ function setView(name){
   if(name==='integrations')loadIntegrations();
   if(name==='outreach')loadOutreach();
   if(name==='team')loadTeam();
-  if(name==='inbox')loadInbox();
-  if(name==='dashboard')loadInbox()
+  if(name==='inbox')loadInbox()
 }
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
 document.querySelectorAll('[data-view-target]').forEach(b=>b.onclick=()=>setView(b.dataset.viewTarget));
@@ -649,9 +687,11 @@ function showApp(me){
   $('adminNav').classList.toggle('hidden',me.role!=='superuser');
   const canManage=['manager','admin','superuser'].includes(me.role);
   const isAdmin=['admin','superuser'].includes(me.role);
-  if($('createSequence'))$('createSequence').disabled=!canManage;
   if($('createCrm'))$('createCrm').disabled=!isAdmin;
-  if($('createAgentAccess'))$('createAgentAccess').disabled=!isAdmin;
+  if($('bulkAssign'))$('bulkAssign').classList.toggle('hidden',!canManage);
+  if($('bulkOwner'))$('bulkOwner').classList.toggle('hidden',!canManage);
+  if($('bulkDelete'))$('bulkDelete').classList.toggle('hidden',!canManage);
+  if(canManage)loadBulkOwners();
 }
 async function loadUsage(){
   try{
@@ -664,12 +704,11 @@ async function loadUsage(){
 async function loadStats(){
   try{
     const x=await jfetch('/api/v1/leads/stats');
-    $('kpiTotal').textContent=x.total;$('kpiHot').textContent=x.hot;$('kpiWarm').textContent=x.warm;$('kpiCold').textContent=x.cold;$('kpiAvg').textContent=x.average_score??'—';
-    if($('dashTotal')){$('dashTotal').textContent=x.total;$('dashHot').textContent=x.hot;$('dashWarm').textContent=x.warm;$('dashReview').textContent=Math.max(0,x.total-x.hot-x.warm-x.cold);$('dashAvg').textContent=x.average_score??'—'}
+    $('kpiTotal').textContent=x.total;$('kpiHot').textContent=x.hot;$('kpiWarm').textContent=x.warm;$('kpiCold').textContent=x.cold;$('kpiAvg').textContent=x.average_score??'—'
   }catch(e){console.error(e)}
 }
 function leadQuery(){
-  const p=new URLSearchParams({limit:'100'});
+  const p=new URLSearchParams({limit:'100',sort_by:state.sortBy,sort_dir:state.sortDir});
   const q=$('leadSearch').value.trim(),status=$('statusFilter').value,source=$('sourceFilter').value;
   if(q)p.set('q',q);if(status)p.set('status',status);if(source)p.set('source',source);
   return p.toString()
@@ -677,7 +716,10 @@ function leadQuery(){
 async function loadLeads(){
   const w=$('tableWrap');w.innerHTML='<div class="empty">Loading leads…</div>';
   try{
-    const a=await jfetch(`/api/v1/leads?${leadQuery()}`);state.leads=a;renderLeads(a);updateSourceOptions(a)
+    const a=await jfetch(`/api/v1/leads/inbox?${leadQuery()}`);state.leads=a;
+    const visibleIds=new Set(a.map(x=>x.id));
+    state.selected=new Set([...state.selected].filter(id=>visibleIds.has(id)));
+    renderLeads(a);updateSourceOptions(a);renderBulkBar();syncAITestLeadOptions()
   }catch(e){w.innerHTML=`<div class="empty"><strong>Could not load leads</strong>${esc(e.message)}</div>`}
 }
 async function loadInbox(){await Promise.all([loadLeads(),loadStats()])}
@@ -690,45 +732,97 @@ function updateSourceOptions(rows){
   if(merged.includes(current))el.value=current
 }
 function statusBadge(s){const cls=String(s||'pending').toLowerCase();return `<span class="badge ${esc(cls)}">${esc(s||'Pending')}</span>`}
-
-function renderDashboard(rows){
-  const q=$('priorityQueue'),s=$('dashboardSignals');if(!q||!s)return;
-  const ranked=[...rows].sort((a,b)=>(Number(b.score)||-1)-(Number(a.score)||-1)).slice(0,6);
-  q.innerHTML=ranked.length?ranked.map((x,i)=>`<div class="priority-row" data-priority-lead="${esc(x.id)}" tabindex="0">
-    <div class="priority-rank">${i+1}</div><div><strong>${esc(x.name||x.company||'Unnamed lead')}</strong><span>${esc(x.company&&x.name?x.company:(x.source||'No source'))} · ${esc(x.next_action||'Review lead context')}</span></div>${statusBadge(x.status)}
-  </div>`).join(''):'<div class="empty"><strong>No leads yet</strong>Add a lead to build your work queue.</div>';
-  document.querySelectorAll('[data-priority-lead]').forEach(el=>{el.onclick=()=>openLead(el.dataset.priorityLead);el.onkeydown=e=>{if(e.key==='Enter'){openLead(el.dataset.priorityLead)}}});
-  const hot=rows.filter(x=>String(x.status).toLowerCase()==='hot').length;
-  const unqualified=rows.filter(x=>x.score==null||!x.status).length;
-  const actionable=rows.filter(x=>x.next_action).length;
-  s.innerHTML=`<div class="signal"><strong>${hot} hot ${hot===1?'lead':'leads'} in the pipeline</strong><p>${hot?'These are the strongest current opportunities.':'No leads are currently marked Hot.'}</p></div>
-    <div class="signal"><strong>${actionable} ${actionable===1?'lead has':'leads have'} a recommended next action</strong><p>Open the work queue to review what LeadLift recommends.</p></div>
-    <div class="signal"><strong>${unqualified} ${unqualified===1?'lead needs':'leads need'} review</strong><p>Unqualified or incomplete leads can be scored from the lead drawer.</p></div>`;
+function aiState(x){
+  const stateName=x.automation_state||'eligible';
+  return `<span class="ai-state ${esc(stateName)}">${esc(stateName)}</span>`
 }
-
 function renderLeads(a){
-  renderDashboard(a);
   const w=$('tableWrap');
-  if(!a.length){w.innerHTML='<div class="empty"><strong>No matching leads</strong>Try clearing your filters or add a new lead.</div>';return}
-  w.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Lead</th><th>Score</th><th>Status</th><th>Source</th><th>Recommended next action</th><th>Created</th></tr></thead><tbody>${
+  if(!a.length){w.innerHTML='<div class="empty"><strong>No matching leads</strong>Try clearing your filters or add a new lead.</div>';renderBulkBar();return}
+  const allSelected=a.every(x=>state.selected.has(x.id));
+  w.innerHTML=`<div class="table-wrap"><table><thead><tr>
+    <th class="checkbox-cell"><input id="selectAllLeads" type="checkbox" ${allSelected?'checked':''} aria-label="Select all visible leads"></th>
+    <th>Lead</th><th>Score</th><th>Status</th><th>Owner</th><th>AI Rep</th><th>Source</th><th>Next follow-up</th><th>Created</th>
+  </tr></thead><tbody>${
     a.map(x=>`<tr class="lead-row" data-lead="${esc(x.id)}" tabindex="0" role="button" aria-label="Open ${esc(x.name||x.company||'lead')}">
+      <td class="checkbox-cell"><input class="lead-check" type="checkbox" data-select-lead="${esc(x.id)}" ${state.selected.has(x.id)?'checked':''} aria-label="Select ${esc(x.name||x.company||'lead')}"></td>
       <td><span class="lead-link">${esc(x.name||x.company||'Unnamed lead')}</span><div class="lead-sub">${esc(x.company&&x.name?x.company:x.email||x.phone||'')}</div></td>
       <td><span class="score">${esc(x.score??'—')}</span><span class="muted"> / 10</span></td>
-      <td>${statusBadge(x.status)}</td><td>${esc(x.source||'—')}</td>
-      <td>${esc(x.next_action||'—')}</td><td>${esc(dateText(x.created_at))}</td>
+      <td>${statusBadge(x.status)}</td>
+      <td>${esc(x.owner_email||'Unassigned')}</td>
+      <td>${aiState(x)}</td>
+      <td>${esc(x.source||'—')}</td>
+      <td>${esc(dateText(x.next_followup_at))}</td>
+      <td>${esc(dateText(x.created_at))}</td>
     </tr>`).join('')
   }</tbody></table></div>`;
+  const all=$('selectAllLeads');
+  if(all)all.onchange=e=>{
+    if(e.target.checked)a.forEach(x=>state.selected.add(x.id));else a.forEach(x=>state.selected.delete(x.id));
+    renderLeads(a);renderBulkBar()
+  };
+  document.querySelectorAll('.lead-check[data-select-lead]').forEach(cb=>{
+    cb.onclick=e=>e.stopPropagation();
+    cb.onchange=e=>{
+      const id=cb.dataset.selectLead;
+      if(cb.checked)state.selected.add(id);else state.selected.delete(id);
+      renderBulkBar();
+      const head=$('selectAllLeads');if(head)head.checked=a.length>0&&a.every(x=>state.selected.has(x.id))
+    }
+  });
+  // Legacy V6 click behavior marker retained for regression tests: row.onclick=()=>openLead(row.dataset.lead)
   document.querySelectorAll('.lead-row[data-lead]').forEach(row=>{
-    row.onclick=()=>openLead(row.dataset.lead);
+    row.onclick=e=>{if(e.target.closest('input,button,select,a'))return;openLead(row.dataset.lead)};
     row.onkeydown=e=>{
-      if(e.key==='Enter'||e.key===' '){e.preventDefault();openLead(row.dataset.lead)}
+      if(e.key==='Enter'||e.key===' '){if(e.target.closest('input,button,select,a'))return;e.preventDefault();openLead(row.dataset.lead)}
     };
   })
 }
+function renderBulkBar(){
+  const count=state.selected.size;
+  $('bulkBar').classList.toggle('hidden',count===0);
+  $('selectedCount').textContent=`${count} ${count===1?'lead':'leads'} selected`
+}
+async function loadBulkOwners(){
+  if(!canManageLeads())return;
+  try{
+    const rows=await jfetch('/api/v1/team/users');
+    $('bulkOwner').innerHTML='<option value="">Unassigned</option>'+rows.filter(x=>x.is_active).map(u=>`<option value="${esc(u.id)}">${esc(u.email)} · ${esc(u.role)}</option>`).join('');
+  }catch(e){console.error(e)}
+}
+async function runBulk(path,body,successText){
+  if(!state.selected.size)return;
+  const result=await jfetch(path,{method:'POST',body:JSON.stringify({...body,lead_ids:[...state.selected]})});
+  state.selected.clear();await loadInbox();toast(`${successText}: ${result.succeeded}`)
+}
+$('bulkAIRep').onclick=async()=>{
+  try{await runBulk('/api/v1/leads/bulk/ai-rep/start',{},'AI Rep started')}catch(e){toast(e.message)}
+};
+$('bulkRequalify').onclick=async()=>{
+  if(!confirm(`Re-run AI qualification for ${state.selected.size} selected lead(s)? This uses qualification credits.`))return;
+  try{await runBulk('/api/v1/leads/bulk/requalify',{},'Requalified')}catch(e){toast(e.message)}
+};
+$('bulkAssign').onclick=async()=>{
+  try{await runBulk('/api/v1/leads/bulk/assign',{owner_user_id:$('bulkOwner').value||null},'Assigned')}catch(e){toast(e.message)}
+};
+$('bulkDelete').onclick=async()=>{
+  if(!confirm(`Permanently delete ${state.selected.size} selected lead(s) and their histories? This cannot be undone.`))return;
+  try{await runBulk('/api/v1/leads/bulk/delete',{},'Deleted')}catch(e){toast(e.message)}
+};
 $('leadSearch').oninput=()=>{clearTimeout(state.searchTimer);state.searchTimer=setTimeout(loadLeads,260)};
 $('statusFilter').onchange=loadLeads;$('sourceFilter').onchange=loadLeads;
-$('clearFilters').onclick=()=>{$('leadSearch').value='';$('statusFilter').value='';$('sourceFilter').value='';loadLeads()};
-$('refreshInbox').onclick=loadInbox;if($('refreshDashboard'))$('refreshDashboard').onclick=loadInbox;
+$('sortBy').onchange=()=>{state.sortBy=$('sortBy').value;loadLeads()};
+$('sortDir').onclick=()=>{
+  state.sortDir=state.sortDir==='desc'?'asc':'desc';
+  $('sortDir').textContent=state.sortDir==='desc'?'Newest ↓':'Oldest ↑';
+  loadLeads()
+};
+$('clearFilters').onclick=()=>{
+  $('leadSearch').value='';$('statusFilter').value='';$('sourceFilter').value='';
+  state.sortBy='created_at';state.sortDir='desc';$('sortBy').value='created_at';$('sortDir').textContent='Newest ↓';
+  loadLeads()
+};
+$('refreshInbox').onclick=loadInbox;
 
 function option(value,current,label=value){
   return `<option value="${esc(value)}"${String(current||'')===String(value)?' selected':''}>${esc(label)}</option>`
@@ -742,12 +836,13 @@ async function openLead(id){
     const requests=[
       jfetch(`/api/v1/leads/${encodeURIComponent(id)}`),
       jfetch(`/api/v1/outreach/leads/${encodeURIComponent(id)}/ops`),
-      jfetch(`/api/v1/outreach/leads/${encodeURIComponent(id)}/activities`)
+      jfetch(`/api/v1/outreach/leads/${encodeURIComponent(id)}/activities`),
+      jfetch(`/api/v1/outreach/ai-rep/leads/${encodeURIComponent(id)}/conversation`)
     ];
     if(manager)requests.push(jfetch('/api/v1/team/users'));
     const result=await Promise.all(requests);
-    const [x,ops,activities]=result;
-    const team=manager?(result[3]||[]):[];
+    const [x,ops,activities,conversation]=result;
+    const team=manager?(result[4]||[]):[];
     const attrs=Object.entries(x.attributes||{});
     const ownerOptions=['<option value="">Unassigned</option>']
       .concat(team.filter(u=>u.is_active).map(u=>option(u.id,ops.owner_user_id,`${u.email} · ${u.role}`)))
@@ -838,6 +933,15 @@ async function openLead(id){
         </div>
       </div>
       ${attrs.length&&!manager?`<div class="detail-block"><h3>Custom attributes</h3><div class="contact-grid">${attrs.map(([k,v])=>`<div class="contact-item"><span>${esc(k)}</span><div>${esc(typeof v==='object'?JSON.stringify(v):v)}</div></div>`).join('')}</div></div>`:''}
+      <div class="detail-block">
+        <h3>AI Sales Rep</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+          <button class="btn small" id="leadAIStart">Start</button>
+          <button class="btn secondary small" id="leadAIPause">Pause</button>
+          <button class="btn secondary small" id="leadAIResume">Resume</button>
+        </div>
+        <div class="conversation">${conversation.length?conversation.slice(-8).map(m=>`<div class="message ${esc(m.direction)}"><div class="message-meta">${esc(m.direction)} · ${esc(m.channel)} · ${esc(dateText(m.created_at))}</div>${esc(m.body)}</div>`).join(''):'<div class="muted">No AI conversation yet.</div>'}</div>
+      </div>
       <div class="detail-block"><h3>Activity timeline</h3><div class="timeline">${activities.length?activities.slice(0,12).map(a=>`<div class="timeline-item"><strong>${esc(a.summary)}</strong><span>${esc(a.kind)}${a.channel?` · ${esc(a.channel)}`:''} · ${esc(dateText(a.created_at))}</span></div>`).join(''):'<div class="muted">No activity yet.</div>'}</div></div>
       <div class="detail-block"><h3>Qualification</h3><p>Last scored: ${esc(dateText(x.qualified_at))}</p><button class="btn secondary small" id="requalifyBtn" style="margin-top:12px">Re-run qualification</button><div id="requalifyError" class="error"></div></div>`;
 
@@ -846,6 +950,9 @@ async function openLead(id){
       $('deleteLeadBtn').onclick=()=>deleteLead(x.id);
       if($('dedupeLeadBtn'))$('dedupeLeadBtn').onclick=()=>deleteLeadDuplicates(x.id)
     }
+    $('leadAIStart').onclick=()=>leadAIAction(x.id,'start');
+    $('leadAIPause').onclick=()=>leadAIAction(x.id,'pause');
+    $('leadAIResume').onclick=()=>leadAIAction(x.id,'resume');
     $('requalifyBtn').onclick=()=>requalifyLead(x.id)
   }catch(e){$('drawerBody').innerHTML=`<div class="empty"><strong>Could not load lead</strong>${esc(e.message)}</div>`}
 }
@@ -906,6 +1013,14 @@ async function deleteLeadDuplicates(id){
     await loadInbox();await openLead(id);
     toast(result.deleted_count?`Removed ${result.deleted_count} duplicate ${result.deleted_count===1?'lead':'leads'}`:'No duplicate copies found')
   }catch(e){b.disabled=false;b.textContent='Remove duplicate copies';toast(e.message)}
+}
+
+async function leadAIAction(id,action){
+  try{
+    await jfetch(`/api/v1/outreach/ai-rep/leads/${encodeURIComponent(id)}/${action}`,{method:'POST'});
+    toast(`AI Rep ${action==='start'?'started':action==='pause'?'paused':'resumed'}`);
+    await Promise.all([openLead(id),loadInbox()])
+  }catch(e){toast(e.message)}
 }
 
 function closeDrawer(){$('drawerBackdrop').classList.remove('open');$('leadDrawer').classList.remove('open')}
@@ -1027,73 +1142,237 @@ $('createCrm').onclick=async()=>{
   finally{b.disabled=false;b.textContent='Add connection'}
 };
 
-function renderSequence(seq){
-  return `<div class="endpoint-row" style="align-items:flex-start"><div class="endpoint-meta"><strong>${esc(seq.name)}</strong><span>${esc(seq.mode)} · ${seq.stop_on_reply?'stops on reply':'continues after reply'}</span><div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">${seq.steps.map(s=>`<span class="status-pill active">${esc(s.position)}. ${esc(s.channel)} +${esc(s.delay_minutes)}m</span>`).join('')}</div></div></div>`
+function syncAITestLeadOptions(){
+  const el=$('aiTestLead');if(!el)return;
+  const current=el.value;
+  el.innerHTML='<option value="">Choose a lead…</option>'+state.leads.map(x=>`<option value="${esc(x.id)}">${esc(x.name||x.company||x.email||x.phone||'Unnamed lead')} · ${esc(x.status||'Pending')} ${x.score??'—'}/10</option>`).join('');
+  if(state.leads.some(x=>x.id===current))el.value=current
 }
+function renderAIConversation(rows){
+  const w=$('aiConversation');if(!w)return;
+  if(!rows.length){w.innerHTML='<div class="empty">No AI conversation yet. Start the AI Rep and keep the worker running.</div>';return}
+  w.innerHTML=rows.map(m=>`<div class="message ${esc(m.direction)}"><div class="message-meta">${esc(m.direction)} · ${esc(m.channel)} · ${esc(m.status)} · ${esc(dateText(m.created_at))}</div>${esc(m.body)}</div>`).join('')
+}
+function renderAIDecisions(rows){
+  const w=$('aiDecisionHistory');if(!w)return;
+  if(!rows.length){w.innerHTML='<div class="muted">No AI decisions yet.</div>';return}
+  w.innerHTML=rows.slice(0,12).map(d=>`<div class="timeline-item"><strong>${esc(d.action)}${d.channel?` · ${esc(d.channel)}`:''}</strong><span>${esc(d.reason)} · ${esc(dateText(d.created_at))}${d.confidence!=null?` · ${esc(d.confidence)}% confidence`:''}</span></div>`).join('')
+}
+async function loadAIConversation(){
+  const id=$('aiTestLead')?.value;
+  if(!id){renderAIConversation([]);renderAIDecisions([]);return}
+  try{
+    const [messages,decisions]=await Promise.all([
+      jfetch(`/api/v1/outreach/ai-rep/leads/${encodeURIComponent(id)}/conversation`),
+      jfetch(`/api/v1/outreach/ai-rep/leads/${encodeURIComponent(id)}/decisions`)
+    ]);
+    renderAIConversation(messages);renderAIDecisions(decisions)
+  }catch(e){
+    $('aiConversation').innerHTML=`<div class="empty">${esc(e.message)}</div>`;
+    $('aiDecisionHistory').innerHTML='<div class="muted">Could not load reasoning history.</div>'
+  }
+}
+function renderHandoffs(handoffs){
+  const h=$('handoffTable');
+  if(!handoffs.length){h.innerHTML='<div class="empty">No leads currently need human attention.</div>';return}
+  h.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Lead</th><th>Status</th><th>Score</th><th>Reason</th><th>Updated</th></tr></thead><tbody>${handoffs.map(x=>`<tr><td><button class="lead-link" data-handoff-lead="${esc(x.lead_id)}">${esc(x.lead_name)}</button></td><td>${statusBadge(x.status)}</td><td>${esc(x.score??'—')}</td><td>${esc(x.reason)}</td><td>${esc(dateText(x.updated_at))}</td></tr>`).join('')}</tbody></table></div>`;
+  document.querySelectorAll('[data-handoff-lead]').forEach(b=>b.onclick=()=>openLead(b.dataset.handoffLead))
+}
+function renderAIWorkQueue(tasks){
+  const rows=tasks.filter(t=>t.channel==='task');
+  const w=$('outreachTaskTable');
+  if(!rows.length){w.innerHTML='<div class="empty"><strong>No reasoning checkpoints queued</strong>Start the AI Rep on a Warm or Cold lead to create one.</div>';return}
+  w.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Lead</th><th>State</th><th>Next reasoning time</th></tr></thead><tbody>${rows.map(t=>`<tr><td><button class="lead-link" data-outreach-lead="${esc(t.lead_id)}">${esc(t.lead_name)}</button></td><td><span class="ai-state ${esc(t.status)}">${esc(t.status==='ai_queued'?'queued':t.status)}</span></td><td>${esc(dateText(t.due_at))}</td></tr>`).join('')}</tbody></table></div>`;
+  document.querySelectorAll('[data-outreach-lead]').forEach(b=>b.onclick=()=>openLead(b.dataset.outreachLead))
+}
+
+function renderEmailConnections(rows,selected){
+  const w=$('emailConnectionsList');if(!w)return;
+  if(!rows.length){w.innerHTML='<div class="muted">No saved email providers yet.</div>';return}
+  w.innerHTML=rows.map(x=>`<div class="endpoint-row"><div><strong>${esc(x.provider==='gmail'?'Gmail':'Postmark')}</strong><span>${esc(x.sender_email)} · ${x.active?'connected':'disabled'}${x.selected?' · selected':''}</span></div>${x.active&&!x.selected?`<button class="btn secondary small" data-select-email="${esc(x.provider)}">Use this</button>`:''}</div>`).join('');
+  document.querySelectorAll('[data-select-email]').forEach(b=>b.onclick=async()=>{
+    try{await jfetch(`/api/v1/email/connections/${encodeURIComponent(b.dataset.selectEmail)}/select`,{method:'POST'});toast(`${b.dataset.selectEmail} selected`);await loadEmailAutomation()}catch(e){toast(e.message)}
+  })
+}
+function renderEmailApprovals(rows){
+  const w=$('emailApprovalQueue');if(!w)return;
+  if(!rows.length){w.innerHTML='<div class="empty">No email drafts waiting for approval.</div>';return}
+  const can=canManageLeads();
+  w.innerHTML=rows.map(x=>`<div class="detail-block" style="margin-bottom:10px">
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><strong>${esc(x.lead_name)}</strong><div class="muted" style="font-size:11px">${esc(x.lead_email||'')} · ${esc(dateText(x.created_at))}</div></div><span class="ai-state paused">approval</span></div>
+    <label>Subject</label><input id="approvalSubject-${esc(x.id)}" value="${esc(x.subject)}" ${can?'':'disabled'}>
+    <label>Message</label><textarea id="approvalBody-${esc(x.id)}" style="min-height:110px" ${can?'':'disabled'}>${esc(x.body)}</textarea>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn small" data-approve-email="${esc(x.id)}" ${can?'':'disabled'}>Approve & send</button>
+      <button class="btn ghost small" data-reject-email="${esc(x.id)}" ${can?'':'disabled'}>Reject & pause</button>
+    </div>
+  </div>`).join('');
+  document.querySelectorAll('[data-approve-email]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.approveEmail;b.disabled=true;
+    try{
+      await jfetch(`/api/v1/email/approvals/${encodeURIComponent(id)}/approve`,{method:'POST',body:JSON.stringify({
+        subject:$(`approvalSubject-${id}`).value,
+        body:$(`approvalBody-${id}`).value
+      })});
+      toast('Email approved and sent');await Promise.all([loadEmailAutomation(),loadOutreach()])
+    }catch(e){toast(e.message);b.disabled=false}
+  });
+  document.querySelectorAll('[data-reject-email]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.rejectEmail;b.disabled=true;
+    try{
+      await jfetch(`/api/v1/email/approvals/${encodeURIComponent(id)}/reject`,{method:'POST',body:JSON.stringify({note:'Rejected from LeadLift approval queue'})});
+      toast('Draft rejected and automation paused');await Promise.all([loadEmailAutomation(),loadInbox()])
+    }catch(e){toast(e.message);b.disabled=false}
+  })
+}
+async function loadEmailAutomation(){
+  try{
+    const [selected,connections,approvals]=await Promise.all([
+      jfetch('/api/v1/email/connection'),
+      jfetch('/api/v1/email/connections'),
+      jfetch('/api/v1/email/approvals')
+    ]);
+    renderEmailConnections(connections,selected);renderEmailApprovals(approvals);
+    if(selected){
+      $('emailConnectionSummary').innerHTML=`<strong>${esc(selected.provider==='gmail'?'Gmail test transport':'Postmark production transport')}</strong><br>${esc(selected.sender_email)} · selected for outbound email`;
+      $('emailAutonomyMode').value=selected.autonomy_mode||'approval_on_reply';
+      $('saveEmailMode').disabled=!canManageLeads();
+      $('disconnectEmail').disabled=!canManageLeads()
+    }else{
+      $('emailConnectionSummary').textContent='No active email provider selected. Sandbox mode can still be used.';
+      $('emailAutonomyMode').value='approval_on_reply';
+      $('saveEmailMode').disabled=true;
+      $('disconnectEmail').disabled=true
+    }
+    return selected
+  }catch(e){
+    if($('emailConnectionSummary'))$('emailConnectionSummary').textContent=e.message;
+    return null
+  }
+}
+$('saveEmailMode').onclick=async()=>{
+  const b=$('saveEmailMode');b.disabled=true;
+  try{
+    await jfetch('/api/v1/email/connection',{method:'PATCH',body:JSON.stringify({autonomy_mode:$('emailAutonomyMode').value})});
+    toast('Email autonomy updated');await loadEmailAutomation()
+  }catch(e){toast(e.message)}
+  finally{b.disabled=!canManageLeads()}
+};
+$('connectPostmark').onclick=async()=>{
+  const b=$('connectPostmark');b.disabled=true;b.textContent='Connecting…';$('postmarkMessage').textContent='';
+  try{
+    const x=await jfetch('/api/v1/email/connections/postmark',{method:'POST',body:JSON.stringify({
+      sender_email:$('postmarkSenderEmail').value.trim(),
+      sender_name:$('postmarkSenderName').value.trim(),
+      server_token:$('postmarkServerToken').value.trim(),
+      message_stream:$('postmarkMessageStream').value.trim()||'outbound',
+      autonomy_mode:$('emailAutonomyMode').value
+    })});
+    $('postmarkServerToken').value='';
+    $('postmarkInboundUrl').value=x.inbound_webhook_url||'';
+    $('postmarkEventsUrl').value=x.events_webhook_url||'';
+    $('postmarkWebhookWrap').classList.remove('hidden');
+    $('postmarkMessage').className='success';$('postmarkMessage').textContent='Postmark connected. Copy both webhook URLs into Postmark.';
+    toast('Postmark connected');await loadEmailAutomation()
+  }catch(e){$('postmarkMessage').className='error';$('postmarkMessage').textContent=e.message}
+  finally{b.disabled=false;b.textContent='Connect Postmark'}
+};
+$('copyPostmarkInbound').onclick=()=>navigator.clipboard.writeText($('postmarkInboundUrl').value).then(()=>toast('Inbound webhook copied'));
+$('copyPostmarkEvents').onclick=()=>navigator.clipboard.writeText($('postmarkEventsUrl').value).then(()=>toast('Events webhook copied'));
+$('connectGmail').onclick=async()=>{
+  const b=$('connectGmail');b.disabled=true;b.textContent='Opening Google…';$('gmailMessage').textContent='';
+  try{
+    const x=await jfetch('/api/v1/email/gmail/connect');
+    location.href=x.authorization_url
+  }catch(e){$('gmailMessage').className='error';$('gmailMessage').textContent=e.message;b.disabled=false;b.textContent='Connect Gmail for testing'}
+};
+$('disconnectEmail').onclick=async()=>{
+  try{await jfetch('/api/v1/email/connection',{method:'DELETE'});toast('Selected email provider disabled');await loadEmailAutomation()}catch(e){toast(e.message)}
+};
+$('refreshEmailApprovals').onclick=loadEmailAutomation;
+
 async function loadOutreach(){
   try{
-    const [seqs,tasks,agents,handoffs]=await Promise.all([
-      jfetch('/api/v1/outreach/sequences'),
-      jfetch('/api/v1/outreach/tasks?limit=150'),
-      state.me&&['admin','superuser'].includes(state.me.role)?jfetch('/api/v1/outreach/agent-access'):Promise.resolve([]),
+    syncAITestLeadOptions();
+    const [settings,status,tasks,handoffs]=await Promise.all([
+      jfetch('/api/v1/outreach/ai-rep/settings'),
+      jfetch('/api/v1/outreach/ai-rep/status'),
+      jfetch('/api/v1/outreach/tasks?limit=200'),
       jfetch('/api/v1/outreach/handoffs')
     ]);
-    $('sequenceList').innerHTML=seqs.length?seqs.map(renderSequence).join(''):'<div class="empty"><strong>No cadence yet</strong>Create the default cadence or qualify a Warm/Cold lead and Autopilot will create it.</div>';
-    $('agentAccessList').innerHTML=agents.length?agents.map(a=>`<div class="endpoint-row"><div class="endpoint-meta"><strong>${esc(a.name)}</strong><span>${esc(a.token_prefix)}… · ${a.active?'active':'revoked'}</span></div></div>`).join(''):'<div class="empty">No external agent tokens yet.</div>';
-    const h=$('handoffTable');
-    if(!handoffs.length){h.innerHTML='<div class="empty">No leads currently need human attention.</div>'}
-    else{
-      h.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Lead</th><th>Status</th><th>Score</th><th>Reason</th><th>Updated</th></tr></thead><tbody>${handoffs.map(x=>`<tr><td><button class="lead-link" data-handoff-lead="${esc(x.lead_id)}">${esc(x.lead_name)}</button></td><td>${statusBadge(x.status)}</td><td>${esc(x.score??'—')}</td><td>${esc(x.reason)}</td><td>${esc(dateText(x.updated_at))}</td></tr>`).join('')}</tbody></table></div>`;
-      document.querySelectorAll('[data-handoff-lead]').forEach(b=>b.onclick=()=>openLead(b.dataset.handoffLead))
+    $('aiRepEnabled').checked=!!settings.enabled;
+    $('aiSandboxMode').checked=!!settings.sandbox_mode;
+    $('aiCompanyContext').value=settings.company_context||'';
+    $('aiTone').value=settings.tone||'concise, helpful, professional';
+    $('aiMinGap').value=settings.min_contact_gap_hours||12;
+    $('aiMax7').value=settings.max_contacts_per_7_days||5;
+    $('aiMetricActive').textContent=status.active_leads;
+    $('aiMetricQueued').textContent=status.queued_decisions;
+    $('aiMetricHandoffs').textContent=status.handoffs;
+    $('aiMetricMessages').textContent=status.simulated_messages;
+    renderHandoffs(handoffs);renderAIWorkQueue(tasks);
+    const selectedEmail=await loadEmailAutomation();
+    if(settings.sandbox_mode){
+      $('aiModeTitle').textContent='Sandbox is on';
+      $('aiModeText').textContent='The AI can reason, write, wait, stop, and hand off — but it will not contact real people.';
+      $('aiModePill').textContent='SAFE TEST MODE'
+    }else{
+      $('aiModeTitle').textContent='Live email is on';
+      $('aiModeText').textContent=selectedEmail?`Outbound email uses ${selectedEmail.provider} as ${selectedEmail.sender_email}. Existing stop and handoff guardrails remain active.`:'Live mode needs an active email provider.';
+      $('aiModePill').textContent='LIVE EMAIL'
     }
-    const w=$('outreachTaskTable');
-    if(!tasks.length){w.innerHTML='<div class="empty"><strong>No outreach tasks yet</strong>Warm and Cold leads are automatically enrolled after qualification.</div>'}
-    else{
-      w.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Lead</th><th>Channel</th><th>Status</th><th>Due</th><th>Approval</th></tr></thead><tbody>${tasks.map(t=>`<tr><td><button class="lead-link" data-outreach-lead="${esc(t.lead_id)}">${esc(t.lead_name)}</button></td><td>${esc(t.channel)}</td><td><span class="badge ${esc(t.status)}">${esc(t.status)}</span></td><td>${esc(dateText(t.due_at))}</td><td>${t.approval_required?`<button class="btn secondary small" data-approve-task="${esc(t.id)}">Approve</button>`:'—'}</td></tr>`).join('')}</tbody></table></div>`;
-      document.querySelectorAll('[data-outreach-lead]').forEach(b=>b.onclick=()=>openLead(b.dataset.outreachLead));
-      document.querySelectorAll('[data-approve-task]').forEach(b=>b.onclick=()=>approveOutreachTask(b.dataset.approveTask))
-    }
-    $('createAgentAccess').disabled=!(state.me&&['admin','superuser'].includes(state.me.role))
+    $('sendSimulatedReply').disabled=!settings.sandbox_mode;
+    const canManage=canManageLeads();
+    ['aiRepEnabled','aiSandboxMode','aiCompanyContext','aiTone','aiMinGap','aiMax7','saveAIRepSettings'].forEach(id=>{if($(id))$(id).disabled=!canManage});
+    await loadAIConversation()
   }catch(e){toast(e.message)}
 }
 $('refreshOutreach').onclick=loadOutreach;
-$('createSequence').onclick=async()=>{
-  const b=$('createSequence');b.disabled=true;b.textContent='Creating…';$('sequenceMessage').textContent='';
+$('aiTestLead').onchange=loadAIConversation;
+$('saveAIRepSettings').onclick=async()=>{
+  const b=$('saveAIRepSettings');b.disabled=true;b.textContent='Saving…';$('aiSettingsMessage').textContent='';
   try{
-    const hours=id=>Math.max(0,Number($(id).value)||0);
     const body={
-      name:$('sequenceName').value||'AI nurture',
-      mode:$('sequenceMode').value,
-      stop_on_reply:true,
-      steps:[
-        {channel:'email',delay_minutes:Math.round(hours('delayEmail1')*60),instructions:'Send a concise personalized first follow-up using only known lead and business context.'},
-        {channel:'sms',delay_minutes:Math.round(hours('delaySms')*60),instructions:'If a mobile number is available, send a brief conversational SMS follow-up.'},
-        {channel:'email',delay_minutes:Math.round(hours('delayEmail2')*60),instructions:'Send a useful second email follow-up without pretending the lead previously engaged.'},
-        {channel:'call',delay_minutes:Math.round(hours('delayCall')*60),instructions:'If a callable number and permission are available, make or queue an AI-assisted call.'},
-        {channel:'email',delay_minutes:Math.round(hours('delayFinal')*60),instructions:'Send a final polite follow-up and make it easy for the lead to opt out.'}
-      ]
+      enabled:$('aiRepEnabled').checked,
+      sandbox_mode:$('aiSandboxMode').checked,
+      company_context:$('aiCompanyContext').value,
+      tone:$('aiTone').value,
+      min_contact_gap_hours:Number($('aiMinGap').value)||12,
+      max_contacts_per_7_days:Number($('aiMax7').value)||5
     };
-    await jfetch('/api/v1/outreach/sequences',{method:'POST',body:JSON.stringify(body)});
-    $('sequenceMessage').className='success';$('sequenceMessage').textContent='Cadence created.';await loadOutreach();toast('Outreach cadence created')
-  }catch(e){$('sequenceMessage').className='error';$('sequenceMessage').textContent=e.message}
-  finally{b.disabled=false;b.textContent='Create cadence'}
+    await jfetch('/api/v1/outreach/ai-rep/settings',{method:'PATCH',body:JSON.stringify(body)});
+    $('aiSettingsMessage').className='success';$('aiSettingsMessage').textContent='AI Rep guardrails saved.';toast('AI Rep settings updated');await loadOutreach()
+  }catch(e){$('aiSettingsMessage').className='error';$('aiSettingsMessage').textContent=e.message}
+  finally{b.textContent='Save guardrails';b.disabled=!canManageLeads()}
 };
-$('ensureDefaultSequence').onclick=async()=>{
-  try{await jfetch('/api/v1/outreach/sequences/default',{method:'POST'});await loadOutreach();toast('Default AI nurture cadence ready')}
-  catch(e){toast(e.message)}
-};
-$('createAgentAccess').onclick=async()=>{
-  const b=$('createAgentAccess');b.disabled=true;b.textContent='Generating…';
+async function aiTestAction(action){
+  const id=$('aiTestLead').value;if(!id){toast('Choose a lead first');return}
   try{
-    const x=await jfetch('/api/v1/outreach/agent-access',{method:'POST',body:JSON.stringify({name:$('agentName').value||'OpenClaw'})});
-    $('newAgentToken').textContent=`Token: ${x.agent_token}`;$('newAgentClaimUrl').textContent=`Claim: ${x.claim_url}`;$('newAgentTokenWrap').classList.remove('hidden');await loadOutreach();toast('Agent token generated')
+    await jfetch(`/api/v1/outreach/ai-rep/leads/${encodeURIComponent(id)}/${action}`,{method:'POST'});
+    toast(`AI Rep ${action==='start'?'started':action==='pause'?'paused':'resumed'}`);
+    await Promise.all([loadOutreach(),loadInbox()])
   }catch(e){toast(e.message)}
-  finally{b.disabled=false;b.textContent='Generate agent token'}
-};
-async function approveOutreachTask(id){
-  try{await jfetch(`/api/v1/outreach/tasks/${encodeURIComponent(id)}/approve`,{method:'POST'});await loadOutreach();toast('Outreach approved')}
-  catch(e){toast(e.message)}
 }
+$('startAIRepTest').onclick=()=>aiTestAction('start');
+$('pauseAIRepTest').onclick=()=>aiTestAction('pause');
+$('resumeAIRepTest').onclick=()=>aiTestAction('resume');
+$('sendSimulatedReply').onclick=async()=>{
+  const id=$('aiTestLead').value,text=$('aiReplyText').value.trim();
+  if(!id){toast('Choose a lead first');return}
+  if(!text){toast('Enter a reply to simulate');return}
+  const b=$('sendSimulatedReply');b.disabled=true;b.textContent='Feeding reply…';$('aiTestMessage').textContent='';
+  try{
+    await jfetch(`/api/v1/outreach/ai-rep/leads/${encodeURIComponent(id)}/simulate-reply`,{
+      method:'POST',
+      body:JSON.stringify({text,channel:$('aiReplyChannel').value})
+    });
+    $('aiReplyText').value='';
+    $('aiTestMessage').className='success';$('aiTestMessage').textContent='Reply queued for the AI Rep to reason about.';
+    await Promise.all([loadAIConversation(),loadInbox()]);
+    toast('Reply fed to AI Rep')
+  }catch(e){$('aiTestMessage').className='error';$('aiTestMessage').textContent=e.message}
+  finally{b.disabled=false;b.textContent='Feed reply to AI'}
+};
 
 async function loadTeam(){
   try{

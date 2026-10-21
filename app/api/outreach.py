@@ -11,6 +11,8 @@ from app.config import settings
 from app.db import get_db
 from app.models import (
     AgentAccessToken,
+    AIRepDecision,
+    AIRepSettings,
     Lead,
     LeadActivity,
     LeadAssignment,
@@ -23,7 +25,10 @@ from app.schemas import (
     AgentAccessCreate,
     AgentAccessCreated,
     AgentTaskComplete,
+    AIRepSettingsRead,
+    AIRepSettingsUpdate,
     EnrollRequest,
+    SimulatedReplyRequest,
     LeadOpsRead,
     OutreachSequenceCreate,
     OutreachSequenceRead,
@@ -31,6 +36,15 @@ from app.schemas import (
 )
 from app.security import get_principal, require_session_user
 from app.services.access import lead_is_visible, normalized_role
+from app.services.ai_rep import (
+    add_simulated_reply,
+    ai_rep_status,
+    conversation_payload,
+    get_or_create_settings,
+    pause_ai_rep,
+    resume_ai_rep,
+    start_ai_rep,
+)
 from app.services.leadops import ensure_lead_state
 from app.services.notifications import send_handoff_notification
 from app.services.outreach import (
@@ -282,6 +296,192 @@ def list_handoffs(principal=Depends(require_session_user), db: Session = Depends
             "updated_at": lifecycle.updated_at,
         })
     return result
+
+
+
+@router.get("/ai-rep/settings", response_model=AIRepSettingsRead)
+def get_ai_rep_settings(
+    principal=Depends(require_session_user),
+    db: Session = Depends(get_db),
+):
+    row = get_or_create_settings(db, principal.organization.id)
+    return AIRepSettingsRead(
+        enabled=row.enabled,
+        sandbox_mode=row.sandbox_mode,
+        company_context=row.company_context,
+        tone=row.tone,
+        min_contact_gap_hours=row.min_contact_gap_hours,
+        max_contacts_per_7_days=row.max_contacts_per_7_days,
+    )
+
+
+@router.patch("/ai-rep/settings", response_model=AIRepSettingsRead)
+def update_ai_rep_settings(
+    payload: AIRepSettingsUpdate,
+    principal=Depends(require_session_user),
+    db: Session = Depends(get_db),
+):
+    if normalized_role(principal.role) not in {"manager", "admin", "superuser"}:
+        raise HTTPException(status_code=403, detail="Manager or admin access required")
+    row = get_or_create_settings(db, principal.organization.id)
+    supplied = payload.model_fields_set
+    if "sandbox_mode" in supplied and payload.sandbox_mode is False:
+        from app.services.email_transport import active_email_connection
+        if not active_email_connection(db, principal.organization.id):
+            raise HTTPException(
+                status_code=409,
+                detail="Connect an active email provider before enabling live delivery.",
+            )
+    for field in (
+        "enabled",
+        "sandbox_mode",
+        "company_context",
+        "tone",
+        "min_contact_gap_hours",
+        "max_contacts_per_7_days",
+    ):
+        if field in supplied:
+            value = getattr(payload, field)
+            if value is not None:
+                setattr(row, field, value)
+    db.commit()
+    db.refresh(row)
+    return AIRepSettingsRead(
+        enabled=row.enabled,
+        sandbox_mode=row.sandbox_mode,
+        company_context=row.company_context,
+        tone=row.tone,
+        min_contact_gap_hours=row.min_contact_gap_hours,
+        max_contacts_per_7_days=row.max_contacts_per_7_days,
+    )
+
+
+@router.get("/ai-rep/status")
+def get_ai_rep_status(
+    principal=Depends(require_session_user),
+    db: Session = Depends(get_db),
+):
+    return ai_rep_status(db, principal.organization.id)
+
+
+def _visible_lead_or_404(db: Session, principal, lead_id: str) -> Lead:
+    lead = db.scalar(
+        select(Lead).where(
+            Lead.id == lead_id,
+            Lead.organization_id == principal.organization.id,
+        )
+    )
+    if not lead or not lead_is_visible(db, principal, lead):
+        raise HTTPException(status_code=404, detail="Lead not found")
+    return lead
+
+
+@router.post("/ai-rep/leads/{lead_id}/start", status_code=202)
+def start_ai_rep_for_lead(
+    lead_id: str,
+    principal=Depends(require_session_user),
+    db: Session = Depends(get_db),
+):
+    lead = _visible_lead_or_404(db, principal, lead_id)
+    task = start_ai_rep(db, lead)
+    return {"ok": True, "lead_id": lead.id, "task_id": task.id if task else None}
+
+
+@router.post("/ai-rep/leads/{lead_id}/pause")
+def pause_ai_rep_for_lead(
+    lead_id: str,
+    principal=Depends(require_session_user),
+    db: Session = Depends(get_db),
+):
+    lead = _visible_lead_or_404(db, principal, lead_id)
+    pause_ai_rep(db, lead, "Paused by user")
+    return {"ok": True, "lead_id": lead.id}
+
+
+@router.post("/ai-rep/leads/{lead_id}/resume", status_code=202)
+def resume_ai_rep_for_lead(
+    lead_id: str,
+    principal=Depends(require_session_user),
+    db: Session = Depends(get_db),
+):
+    lead = _visible_lead_or_404(db, principal, lead_id)
+    try:
+        task = resume_ai_rep(db, lead)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"ok": True, "lead_id": lead.id, "task_id": task.id}
+
+
+@router.get("/ai-rep/leads/{lead_id}/conversation")
+def ai_rep_conversation(
+    lead_id: str,
+    principal=Depends(require_session_user),
+    db: Session = Depends(get_db),
+):
+    lead = _visible_lead_or_404(db, principal, lead_id)
+    return conversation_payload(db, lead, limit=100)
+
+
+@router.get("/ai-rep/leads/{lead_id}/decisions")
+def ai_rep_decisions(
+    lead_id: str,
+    principal=Depends(require_session_user),
+    db: Session = Depends(get_db),
+):
+    lead = _visible_lead_or_404(db, principal, lead_id)
+    rows = list(
+        db.scalars(
+            select(AIRepDecision)
+            .where(
+                AIRepDecision.organization_id == principal.organization.id,
+                AIRepDecision.lead_id == lead.id,
+            )
+            .order_by(AIRepDecision.created_at.desc())
+            .limit(100)
+        ).all()
+    )
+    return [
+        {
+            "id": row.id,
+            "trigger": row.trigger,
+            "action": row.action,
+            "channel": row.channel,
+            "reason": row.reason,
+            "message_body": row.message_body,
+            "wait_minutes": row.wait_minutes,
+            "confidence": row.confidence,
+            "created_at": row.created_at,
+        }
+        for row in rows
+    ]
+
+
+@router.post("/ai-rep/leads/{lead_id}/simulate-reply", status_code=202)
+def simulate_ai_rep_reply(
+    lead_id: str,
+    payload: SimulatedReplyRequest,
+    principal=Depends(require_session_user),
+    db: Session = Depends(get_db),
+):
+    lead = _visible_lead_or_404(db, principal, lead_id)
+    settings = get_or_create_settings(db, principal.organization.id)
+    if not settings.sandbox_mode:
+        raise HTTPException(status_code=409, detail="Simulated replies are only available in sandbox mode")
+    try:
+        message, task = add_simulated_reply(
+            db,
+            lead,
+            text=payload.text,
+            channel=payload.channel,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "ok": True,
+        "message_id": message.id,
+        "task_id": task.id,
+        "lead_id": lead.id,
+    }
 
 
 @router.post("/agent-access", response_model=AgentAccessCreated, status_code=201)

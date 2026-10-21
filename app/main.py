@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import admin, auth, automations, billing, ingest, leads, presets, profile, team, imports, integrations, outreach
+from app.api import admin, auth, automations, billing, ingest, leads, presets, profile, team, imports, integrations, outreach, email
 from app.config import settings
 from app.services.superuser import ensure_local_superuser
 from app.db import Base, SessionLocal, engine
@@ -20,7 +20,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=f"{settings.app_name} API",
-    version="0.6.4",
+    version="0.7.1",
     lifespan=lifespan,
 )
 
@@ -34,6 +34,7 @@ app.include_router(imports.router, prefix="/api/v1")
 app.include_router(integrations.router, prefix="/api/v1")
 app.include_router(outreach.router, prefix="/api/v1")
 app.include_router(outreach.agent_router, prefix="/api/v1")
+app.include_router(email.router, prefix="/api/v1")
 app.include_router(leads.router, prefix="/api/v1")
 app.include_router(profile.router, prefix="/api/v1")
 app.include_router(presets.router, prefix="/api/v1")
@@ -49,4 +50,4 @@ def root():
 
 @app.get("/health")
 def health():
-    return {"ok": True, "version": "0.6.4"}
+    return {"ok": True, "version": "0.7.1"}
