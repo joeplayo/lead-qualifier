@@ -1,4 +1,7 @@
+from dataclasses import replace
 from pathlib import Path
+
+import pytest
 
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
@@ -7,6 +10,7 @@ from sqlalchemy.pool import StaticPool
 from app.db import Base
 from app.models import Membership, Organization, User
 from app.security import _principal_from_session, create_session, hash_api_key, hash_password, new_org_api_key, verify_password
+from app.services import superuser
 from app.services.superuser import ensure_local_superuser
 
 
@@ -20,8 +24,43 @@ def memory_session():
     return sessionmaker(bind=engine)()
 
 
-def test_local_superuser_bootstrap_is_idempotent():
-    from app.config import settings
+@pytest.fixture
+def bootstrap_settings(monkeypatch):
+    configured = replace(
+        superuser.settings,
+        database_url="sqlite://",
+        bootstrap_superuser_enabled=True,
+        bootstrap_superuser_username="test-admin",
+        bootstrap_superuser_password="test-only-admin-password",
+    )
+    monkeypatch.setattr(superuser, "settings", configured)
+    return configured
+
+
+def test_no_implicit_admin_without_opt_in(monkeypatch, bootstrap_settings):
+    monkeypatch.setattr(
+        superuser, "settings", replace(bootstrap_settings, bootstrap_superuser_enabled=False)
+    )
+    db = memory_session()
+
+    assert ensure_local_superuser(db) is None
+    assert db.scalar(select(User)) is None
+    assert ensure_local_superuser(db, force=True) is not None
+
+
+def test_no_admin_without_a_password_even_when_forced(monkeypatch, bootstrap_settings):
+    monkeypatch.setattr(
+        superuser, "settings", replace(bootstrap_settings, bootstrap_superuser_password=None)
+    )
+    db = memory_session()
+
+    assert ensure_local_superuser(db) is None
+    assert ensure_local_superuser(db, force=True) is None
+    assert db.scalar(select(User)) is None
+
+
+def test_local_superuser_bootstrap_is_idempotent(bootstrap_settings):
+    settings = bootstrap_settings
 
     db = memory_session()
     first = ensure_local_superuser(db)
@@ -40,7 +79,7 @@ def test_local_superuser_bootstrap_is_idempotent():
     assert memberships[0].role == "superuser"
 
 
-def test_superuser_can_target_any_organization():
+def test_superuser_can_target_any_organization(bootstrap_settings):
     db = memory_session()
     admin = ensure_local_superuser(db)
     customer = Organization(

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db
-from app.models import InboundEndpoint, NotificationEndpoint, Organization, QualificationJob
+from app.models import InboundEndpoint, NotificationEndpoint, Organization, QualificationJob, WorkerHeartbeat, utcnow
 from app.schemas import (
     InboundEndpointCreate,
     InboundEndpointCreated,
@@ -23,6 +23,17 @@ from app.schemas import (
 from app.security import get_current_org
 
 router = APIRouter(prefix="/automations", tags=["automations"])
+
+
+@router.get("/worker-status")
+def worker_status(
+    org: Organization = Depends(get_current_org),
+    db: Session = Depends(get_db),
+):
+    active = db.scalar(select(WorkerHeartbeat.id).where(
+        WorkerHeartbeat.last_seen_at >= utcnow() - timedelta(seconds=60)
+    ).limit(1)) is not None
+    return {"worker_active": active, "groq_configured": bool(settings.groq_api_key)}
 
 
 def _token_hash(token: str) -> str:

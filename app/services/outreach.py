@@ -21,6 +21,7 @@ from app.models import (
     OutreachTask,
 )
 from app.services.leadops import ensure_lead_state, record_activity
+from app.services.team_alerts import enqueue_team_alert
 
 
 def utcnow():
@@ -178,8 +179,12 @@ def enroll_lead(db: Session, sequence: OutreachSequence, lead: Lead, *, approval
     return enrollment
 
 
-def pause_for_handoff(db: Session, lead: Lead, reason: str, *, channel: str | None = None, reply_text: str | None = None) -> None:
+def pause_for_handoff(
+    db: Session, lead: Lead, reason: str, *, channel: str | None = None,
+    reply_text: str | None = None, notify_team: bool = True,
+) -> None:
     _, lifecycle = ensure_lead_state(db, lead)
+    entered_handoff = lifecycle.stage != "handoff"
     lifecycle.stage = "handoff"
     lifecycle.automation_state = "paused"
     lifecycle.handoff_reason = reason
@@ -203,7 +208,7 @@ def pause_for_handoff(db: Session, lead: Lead, reason: str, *, channel: str | No
     for task in tasks:
         task.status = "paused"
 
-    record_activity(
+    activity = record_activity(
         db,
         lead,
         "handoff.required",
@@ -211,6 +216,9 @@ def pause_for_handoff(db: Session, lead: Lead, reason: str, *, channel: str | No
         channel=channel,
         payload={"reply_text": reply_text or ""},
     )
+    if entered_handoff and notify_team:
+        db.flush()
+        enqueue_team_alert(db, lead, "lead.handoff", f"handoff:{activity.id}")
     db.commit()
 
 

@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -14,8 +15,12 @@ from app.models import (
     Lead,
     LeadActivity,
     LeadLifecycle,
+    MessageAttempt,
     OutreachEnrollment,
     OutreachTask,
+    SmsOptOut,
+    TwilioConnection,
+    TwilioDeliveryStatus,
 )
 from app.services.leadops import ensure_lead_state, record_activity
 from app.services.provider import GroqProvider, ProviderError
@@ -63,6 +68,29 @@ def _available_channels(lead: Lead) -> list[str]:
     return channels
 
 
+def _configured_channels(db: Session, lead: Lead, sandbox_mode: bool) -> list[str]:
+    available = _available_channels(lead)
+    if sandbox_mode:
+        return available
+    from app.services.email_transport import active_email_connection
+    from app.services.sms_transport import normalize_phone
+
+    result = []
+    if "email" in available and active_email_connection(db, lead.organization_id):
+        result.append("email")
+    number = normalize_phone(lead.phone)
+    sms = db.scalar(select(TwilioConnection.id).where(
+        TwilioConnection.organization_id == lead.organization_id,
+        TwilioConnection.active.is_(True), TwilioConnection.ai_enabled.is_(True),
+    ))
+    opted_out = db.scalar(select(SmsOptOut.id).where(
+        SmsOptOut.organization_id == lead.organization_id, SmsOptOut.phone == number,
+    )) if number else None
+    if number and sms and not opted_out:
+        result.append("sms")
+    return result
+
+
 def _recent_messages(db: Session, lead_id: str, limit: int = 20) -> list[ConversationMessage]:
     rows = list(
         db.scalars(
@@ -78,13 +106,21 @@ def _recent_messages(db: Session, lead_id: str, limit: int = 20) -> list[Convers
 
 def conversation_payload(db: Session, lead: Lead, limit: int = 50) -> list[dict]:
     rows = _recent_messages(db, lead.id, limit=limit)
+    sms_ids = [row.provider_message_id for row in rows if row.channel == "sms" and row.provider_message_id]
+    delivery = {}
+    if sms_ids:
+        events = db.execute(select(TwilioDeliveryStatus.provider_message_id, TwilioDeliveryStatus.status)
+            .join(TwilioConnection, TwilioConnection.id == TwilioDeliveryStatus.connection_id)
+            .where(TwilioConnection.organization_id == lead.organization_id,
+                   TwilioDeliveryStatus.provider_message_id.in_(sms_ids))).all()
+        delivery = dict(events)
     return [
         {
             "id": row.id,
             "direction": row.direction,
             "channel": row.channel,
             "body": row.body,
-            "status": row.status,
+            "status": delivery.get(row.provider_message_id, row.status) if row.direction == "outbound" else row.status,
             "sandbox": row.sandbox,
             "created_at": row.created_at,
         }
@@ -133,7 +169,7 @@ def _context_for_model(db: Session, lead: Lead, trigger: str, trigger_text: str 
             "last_contact_at": lifecycle.last_contact_at.isoformat() if lifecycle.last_contact_at else None,
             "next_followup_at": lifecycle.next_followup_at.isoformat() if lifecycle.next_followup_at else None,
         },
-        "available_channels": _available_channels(lead),
+        "available_channels": _configured_channels(db, lead, settings.sandbox_mode),
         "conversation": [
             {
                 "direction": m.direction,
@@ -189,7 +225,7 @@ confidence must be an integer from 0 to 100. wait_minutes is the time before the
 """
 
 
-def _normalize_decision(raw: dict, lead: Lead) -> dict:
+def _normalize_decision(raw: dict, lead: Lead, available_channels: list[str] | None = None) -> dict:
     action = str(raw.get("action") or "wait").strip().lower()
     if action not in {"send", "wait", "handoff", "stop"}:
         action = "wait"
@@ -211,7 +247,7 @@ def _normalize_decision(raw: dict, lead: Lead) -> dict:
         confidence = 0
     confidence = max(0, min(confidence, 100))
 
-    available = _available_channels(lead)
+    available = _available_channels(lead) if available_channels is None else available_channels
     if action == "send":
         if channel not in available:
             channel = available[0] if available else None
@@ -393,7 +429,7 @@ def start_ai_rep(db: Session, lead: Lead) -> OutreachTask | None:
     if lead.status == "Hot":
         from app.services.outreach import pause_for_handoff
 
-        pause_for_handoff(db, lead, "Lead qualified as Hot")
+        pause_for_handoff(db, lead, "Lead qualified as Hot", notify_team=False)
         lifecycle = db.scalar(select(LeadLifecycle).where(LeadLifecycle.lead_id == lead.id))
         if lifecycle:
             lifecycle.stage = "hot"
@@ -496,10 +532,13 @@ def claim_due_ai_rep_task(db: Session) -> OutreachTask | None:
     task = db.scalar(stmt)
     if not task:
         return None
-    task.status = "claimed"
-    task.claimed_at = now
-    task.attempt_count += 1
+    claimed = db.execute(update(OutreachTask).where(
+        OutreachTask.id == task.id, OutreachTask.status == "ai_queued",
+        OutreachTask.approval_required.is_(False), OutreachTask.due_at <= now,
+    ).values(status="claimed", claimed_at=now, attempt_count=OutreachTask.attempt_count + 1).execution_options(synchronize_session=False))
     db.commit()
+    if claimed.rowcount != 1:
+        return None
     db.refresh(task)
     return task
 
@@ -593,13 +632,13 @@ def process_ai_rep_task(db: Session, task: OutreachTask, *, provider=None) -> AI
     raw: dict
     if direct is not None:
         raw = dict(direct)
-        decision = _normalize_decision(raw, lead)
+        decision = _normalize_decision(raw, lead, _configured_channels(db, lead, settings.sandbox_mode))
     else:
         provider = provider or GroqProvider()
         context = _context_for_model(db, lead, trigger, trigger_text)
         try:
             raw = provider.complete_json(SYSTEM_PROMPT, json.dumps(context, default=str))
-            decision = _normalize_decision(raw, lead)
+            decision = _normalize_decision(raw, lead, context["available_channels"])
         except ProviderError as exc:
             record_activity(
                 db,
@@ -667,8 +706,58 @@ def process_ai_rep_task(db: Session, task: OutreachTask, *, provider=None) -> AI
             schedule_ai_reassessment(db, lead, trigger="timer", due_at=due, replace_pending=True)
             return row
 
-        if decision["channel"] != "email":
-            _mark_task(db, task, "failed", error="Live SMS delivery is not configured.")
+        if decision["channel"] == "sms":
+            from app.services.email_transport import EmailTransportError
+            from app.services.sms_transport import DeliveryRejected, DeliveryUnknown, _send_sms, normalize_phone
+
+            connection = db.scalar(select(TwilioConnection).where(
+                TwilioConnection.organization_id == lead.organization_id,
+                TwilioConnection.active.is_(True),
+                TwilioConnection.ai_enabled.is_(True),
+            ))
+            number = normalize_phone(lead.phone)
+            if not connection or not number:
+                _mark_task(db, task, "failed", error="AI texting must be enabled and the lead needs a valid phone number.")
+                return row
+            opted_out = db.scalar(select(SmsOptOut.id).where(
+                SmsOptOut.organization_id == lead.organization_id, SmsOptOut.phone == number,
+            ))
+            if opted_out:
+                lifecycle.automation_state = "paused"
+                lifecycle.next_followup_at = None
+                _mark_task(db, task, "skipped", error="This number has opted out of SMS.")
+                return row
+
+            request_key = f"ai-{task.id}"
+            previous = db.scalar(select(MessageAttempt).where(
+                MessageAttempt.organization_id == lead.organization_id, MessageAttempt.request_key == request_key,
+            ))
+            if previous:
+                _mark_task(db, task, "failed", error="A previous SMS attempt exists. Review its delivery status.")
+                return row
+            message = ConversationMessage(organization_id=lead.organization_id, lead_id=lead.id,
+                direction="outbound", channel="sms", body=decision["message"], status="sending", sandbox=False)
+            db.add(message)
+            db.flush()
+            db.add(MessageAttempt(organization_id=lead.organization_id, request_key=request_key,
+                payload_hash=hashlib.sha256(decision["message"].encode()).hexdigest(), message_id=message.id))
+            db.commit()
+            try:
+                result = _send_sms(connection, lead, decision["message"])
+                message.provider_message_id = result["sid"]
+                message.status = result["status"]
+            except (DeliveryRejected, DeliveryUnknown, EmailTransportError) as exc:
+                message.status = "failed" if isinstance(exc, DeliveryRejected) else "unknown"
+                _mark_task(db, task, "failed", result={"decision_id": row.id, "message_id": message.id},
+                    error="SMS delivery failed or could not be confirmed. Review the conversation before retrying.")
+                return row
+            lifecycle.last_contact_at = now
+            due = now + timedelta(minutes=wait_minutes)
+            lifecycle.next_followup_at = due
+            record_activity(db, lead, "sms.sent", "AI Sales Rep sent text", channel="sms",
+                payload={"message_id": message.id, "reason": decision["reason"]})
+            _mark_task(db, task, "completed", result={"decision_id": row.id, "message_id": message.id, **decision})
+            schedule_ai_reassessment(db, lead, trigger="timer", due_at=due, replace_pending=True)
             return row
 
         from app.services.email_transport import (

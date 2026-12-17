@@ -33,6 +33,8 @@ class Settings:
     email_reply_token_secret: str | None = os.getenv("EMAIL_REPLY_TOKEN_SECRET")
     email_http_timeout_seconds: float = float(os.getenv("EMAIL_HTTP_TIMEOUT_SECONDS", "20"))
     postmark_inbound_domain: str | None = os.getenv("POSTMARK_INBOUND_DOMAIN")
+    password_reset_postmark_token: str = os.getenv("PASSWORD_RESET_POSTMARK_TOKEN", "").strip()
+    password_reset_from: str = os.getenv("PASSWORD_RESET_FROM", "").strip()
     google_client_id: str | None = os.getenv("GOOGLE_CLIENT_ID")
     google_client_secret: str | None = os.getenv("GOOGLE_CLIENT_SECRET")
     google_redirect_uri: str = os.getenv(
@@ -41,11 +43,21 @@ class Settings:
     )
     gmail_poll_seconds: int = int(os.getenv("GMAIL_POLL_SECONDS", "30"))
 
-    # Local/dev superuser bootstrap. Disabled automatically for non-SQLite deployments
-    # by the bootstrap service unless explicitly managed via the bootstrap script.
-    bootstrap_superuser_enabled: bool = os.getenv("BOOTSTRAP_SUPERUSER_ENABLED", "true").lower() == "true"
+    # Internal team alerts are independent of lead-facing outreach.
+    team_alert_mode: str = os.getenv("TEAM_ALERT_MODE", "off").strip()
+    team_alert_org_id: str = os.getenv("TEAM_ALERT_ORG_ID", "").strip()
+    team_alert_email_to: str = os.getenv("TEAM_ALERT_EMAIL_TO", "").strip()
+    team_alert_email_from: str = os.getenv("TEAM_ALERT_EMAIL_FROM", "").strip()
+    team_alert_postmark_token: str = os.getenv("TEAM_ALERT_POSTMARK_TOKEN", "").strip()
+    team_alert_sms_to: str = os.getenv("TEAM_ALERT_SMS_TO", "").strip()
+    team_alert_sms_from: str = os.getenv("TEAM_ALERT_SMS_FROM", "").strip()
+    team_alert_twilio_account_sid: str = os.getenv("TEAM_ALERT_TWILIO_ACCOUNT_SID", "").strip()
+    team_alert_twilio_auth_token: str = os.getenv("TEAM_ALERT_TWILIO_AUTH_TOKEN", "").strip()
+
+    # Automatic bootstrap is opt-in and restricted to SQLite by the bootstrap service.
+    bootstrap_superuser_enabled: bool = os.getenv("BOOTSTRAP_SUPERUSER_ENABLED", "false").lower() == "true"
     bootstrap_superuser_username: str = os.getenv("BOOTSTRAP_SUPERUSER_USERNAME", "admin")
-    bootstrap_superuser_password: str = os.getenv("BOOTSTRAP_SUPERUSER_PASSWORD", "joeplayo.com")
+    bootstrap_superuser_password: str | None = os.getenv("BOOTSTRAP_SUPERUSER_PASSWORD")
 
 settings = Settings()
 

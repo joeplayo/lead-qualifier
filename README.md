@@ -114,6 +114,8 @@ These are product defaults, not pricing recommendations. Change `PLAN_LIMITS` in
 
 ## Local start
 
+On Windows, start with [the Windows Command Prompt quick start](WINDOWS-QUICKSTART.md).
+
 Python 3.11+:
 
 ```bash
@@ -387,12 +389,7 @@ v0.5 adds a browser admin console at:
 http://localhost:8000/admin/
 ```
 
-For local SQLite development, the app bootstraps the requested superuser on startup:
-
-```text
-username: admin
-password: joeplayo.com
-```
+A new database does not get a built-in admin account. For local SQLite development, opt in to startup provisioning with your own unique password.
 
 This account is created directly by the superuser bootstrap service, so it does not require an email address and does not pass through normal customer-registration validation. Normal customer signup validation is unchanged. Internally, the existing `users.email` column remains the unique login-identifier column for schema compatibility, so the string `admin` is stored there for this special account.
 
@@ -403,16 +400,16 @@ Automatic bootstrap is restricted to SQLite by `app/services/superuser.py`. Conf
 ```bash
 export BOOTSTRAP_SUPERUSER_ENABLED=true
 export BOOTSTRAP_SUPERUSER_USERNAME=admin
-export BOOTSTRAP_SUPERUSER_PASSWORD=joeplayo.com
+# Set BOOTSTRAP_SUPERUSER_PASSWORD to a unique password in your private .env.
 ```
 
-For a non-SQLite deployment, provision the account explicitly after setting a strong deployment password:
+To provision the account explicitly, including on non-SQLite deployments, set a strong password and run (automatic bootstrap can stay disabled):
 
 ```bash
 python -m scripts.bootstrap_superuser
 ```
 
-**Before any internet-facing deployment, change the bootstrap password and disable automatic bootstrap after provisioning the account.** Do not ship a public service with the development credential above.
+**Existing installs:** Changing bootstrap settings does not change the password of an account already in the database. Rotate or disable any admin created with the old default before exposing the service, and leave automatic bootstrap disabled after provisioning.
 
 
 ## v0.6 revenue automation milestone
@@ -554,6 +551,10 @@ v0.6 records lead-import, outreach, skip, reply, completion, and handoff events 
 
 v0.6 adds new tables rather than altering the existing v0.5 Lead/User/Membership columns. For a local SQLite v0.5 database, `create_all()` can create these missing tables on startup. Production deployments should still use Alembic migrations, backups, and migration tests before rollout.
 
+
+## Internal team alerts
+
+Send staff-only Hot-lead and handoff alerts via Postmark email or Twilio SMS. Off by default. See [setup and dry-run instructions](docs/TEAM_ALERTS.md).
 
 ## Tests
 

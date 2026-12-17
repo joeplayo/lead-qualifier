@@ -2,11 +2,16 @@ from __future__ import annotations
 
 import logging
 import time
+from uuid import uuid4
+from datetime import timedelta
+
+from sqlalchemy import delete
 
 from app.config import settings
 from app.db import Base, SessionLocal, engine
-from app.models import Organization
+from app.models import Organization, WorkerHeartbeat, utcnow
 from app.services.notifications import send_hot_lead_notification
+from app.services.team_alerts import dispatch_one_team_alert
 from app.services.queue import claim_next_job, process_qualification_job, recover_stale_jobs
 from app.services.outreach import maybe_autopilot_after_qualification
 from app.services.ai_rep import claim_due_ai_rep_task, process_ai_rep_task
@@ -14,10 +19,23 @@ from app.services.email_transport import poll_due_gmail_connections
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("leadlift.worker")
+worker_id = str(uuid4())
+last_heartbeat = 0.0
 
 
 def run_once() -> bool:
+    global last_heartbeat
     with SessionLocal() as db:
+        if time.monotonic() - last_heartbeat >= 15:
+            heartbeat = db.get(WorkerHeartbeat, worker_id)
+            if heartbeat is None:
+                heartbeat = WorkerHeartbeat(id=worker_id, last_seen_at=utcnow())
+                db.add(heartbeat)
+            else:
+                heartbeat.last_seen_at = utcnow()
+            db.execute(delete(WorkerHeartbeat).where(WorkerHeartbeat.last_seen_at < utcnow() - timedelta(days=7)))
+            db.commit()
+            last_heartbeat = time.monotonic()
         recover_stale_jobs(db)
         worked = False
 
@@ -64,6 +82,9 @@ def run_once() -> bool:
             else:
                 db.refresh(ai_task)
                 log.warning("AI Sales Rep task %s ended as %s: %s", ai_task.id, ai_task.status, ai_task.last_error or "no decision")
+
+        if dispatch_one_team_alert(db):
+            worked = True
 
         return worked
 

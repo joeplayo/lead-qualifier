@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import Lead, Organization, QualificationJob
 from app.services.profiles import active_profile_for_org, profile_payload
-from app.services.provider import ProviderError
+from app.services.provider import ProviderError, ProviderRateLimitError
 from app.services.qualifier import qualify
+from app.services.team_alerts import enqueue_team_alert
 from app.services.usage import release_qualification, reserve_qualification
 
 
@@ -73,6 +74,15 @@ def recover_stale_jobs(db: Session) -> int:
 
 def claim_next_job(db: Session) -> QualificationJob | None:
     now = utcnow()
+    # All queued qualifications use the same configured Groq credentials.
+    # A delayed rate-limited job pauses the queue, including newly added jobs.
+    cooldown = db.scalar(select(QualificationJob.id).where(
+        QualificationJob.status == "retry",
+        QualificationJob.available_at > now,
+        QualificationJob.last_error.like("Groq rate limit reached.%"),
+    ).limit(1))
+    if cooldown:
+        return None
     stmt = (
         select(QualificationJob)
         .where(
@@ -142,6 +152,15 @@ def process_qualification_job(db: Session, job: QualificationJob, *, provider=No
         job.last_error = str(exc.detail)
         db.commit()
         return None
+    except ProviderRateLimitError as exc:
+        release_qualification(db, org)
+        job.status = "retry"
+        job.attempts = max(0, job.attempts - 1)
+        job.available_at = utcnow() + timedelta(seconds=exc.retry_after_seconds)
+        job.started_at = None
+        job.last_error = str(exc)
+        db.commit()
+        return None
     except ProviderError as exc:
         release_qualification(db, org)
         _retry_or_fail(db, job, str(exc))
@@ -151,6 +170,7 @@ def process_qualification_job(db: Session, job: QualificationJob, *, provider=No
         _retry_or_fail(db, job, str(exc))
         return None
 
+    became_hot = result.status == "Hot" and lead.status != "Hot"
     lead.score = result.score
     lead.status = result.status
     lead.next_action = result.next_action
@@ -159,6 +179,8 @@ def process_qualification_job(db: Session, job: QualificationJob, *, provider=No
     job.status = "succeeded"
     job.completed_at = utcnow()
     job.last_error = None
+    if became_hot:
+        enqueue_team_alert(db, lead, "lead.hot", f"job:{job.id}")
     db.commit()
     db.refresh(lead)
     return lead

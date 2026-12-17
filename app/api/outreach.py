@@ -20,6 +20,7 @@ from app.models import (
     OutreachSequence,
     OutreachStep,
     OutreachTask,
+    TwilioConnection,
 )
 from app.schemas import (
     AgentAccessCreate,
@@ -327,10 +328,14 @@ def update_ai_rep_settings(
     supplied = payload.model_fields_set
     if "sandbox_mode" in supplied and payload.sandbox_mode is False:
         from app.services.email_transport import active_email_connection
-        if not active_email_connection(db, principal.organization.id):
+        sms = db.scalar(select(TwilioConnection.id).where(
+            TwilioConnection.organization_id == principal.organization.id,
+            TwilioConnection.active.is_(True), TwilioConnection.ai_enabled.is_(True),
+        ))
+        if not active_email_connection(db, principal.organization.id) and not sms:
             raise HTTPException(
                 status_code=409,
-                detail="Connect an active email provider before enabling live delivery.",
+                detail="Connect an email provider or enable AI texting before enabling live delivery.",
             )
     for field in (
         "enabled",

@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import admin, auth, automations, billing, ingest, leads, presets, profile, team, imports, integrations, outreach, email
+from app.api import admin, auth, automations, billing, communications, ingest, leads, presets, profile, team, imports, integrations, outreach, email
 from app.config import settings
 from app.services.superuser import ensure_local_superuser
 from app.db import Base, SessionLocal, engine
@@ -35,6 +35,7 @@ app.include_router(integrations.router, prefix="/api/v1")
 app.include_router(outreach.router, prefix="/api/v1")
 app.include_router(outreach.agent_router, prefix="/api/v1")
 app.include_router(email.router, prefix="/api/v1")
+app.include_router(communications.router, prefix="/api/v1")
 app.include_router(leads.router, prefix="/api/v1")
 app.include_router(profile.router, prefix="/api/v1")
 app.include_router(presets.router, prefix="/api/v1")

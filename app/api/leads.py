@@ -1,9 +1,10 @@
 
 import json
 from datetime import datetime, timezone
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -16,11 +17,13 @@ from app.models import (
     LeadAssignment,
     LeadLifecycle,
     Membership,
+    MessageAttempt,
     Organization,
     User,
     OutreachEnrollment,
     OutreachTask,
     QualificationJob,
+    TwilioInboundReceipt,
 )
 from app.schemas import (
     BulkLeadAssign,
@@ -39,11 +42,13 @@ from app.schemas import (
 from app.security import get_principal
 from app.services.access import can_manage_user, lead_is_visible, normalized_role, visible_lead_ids_subquery
 from app.services.leadops import dedupe_lead, ensure_lead_state, record_activity
+from app.services.team_alerts import enqueue_team_alert
 from app.services.outreach import maybe_autopilot_after_qualification
 from app.services.ai_rep import start_ai_rep
 from app.services.profiles import active_profile_for_org, profile_payload
 from app.services.provider import ProviderError
 from app.services.qualifier import qualify
+from app.services.queue import enqueue_qualification
 from app.services.usage import release_qualification, reserve_qualification
 
 router = APIRouter(prefix="/leads", tags=["leads"])
@@ -85,11 +90,14 @@ def _qualify_record(db: Session, org: Organization, lead: Lead) -> Qualification
         release_qualification(db, org)
         raise
 
+    became_hot = result.status == "Hot" and lead.status != "Hot"
     lead.score = result.score
     lead.status = result.status
     lead.next_action = result.next_action
     lead.reason = result.reason
     lead.qualified_at = datetime.now(timezone.utc)
+    if became_hot:
+        enqueue_team_alert(db, lead, "lead.hot", f"manual:{uuid4()}")
     db.commit()
     db.refresh(lead)
     maybe_autopilot_after_qualification(db, lead)
@@ -121,6 +129,9 @@ def _delete_lead_graph(db: Session, lead: Lead) -> None:
     when the database was originally created.
     """
     lead_id = lead.id
+    message_ids = select(ConversationMessage.id).where(ConversationMessage.lead_id == lead_id)
+    db.execute(delete(MessageAttempt).where(MessageAttempt.message_id.in_(message_ids)))
+    db.execute(update(TwilioInboundReceipt).where(TwilioInboundReceipt.lead_id == lead_id).values(lead_id=None))
     db.execute(delete(AIRepDecision).where(AIRepDecision.lead_id == lead_id))
     db.execute(delete(ConversationMessage).where(ConversationMessage.lead_id == lead_id))
     db.execute(delete(OutreachTask).where(OutreachTask.lead_id == lead_id))
@@ -215,6 +226,41 @@ def create_and_qualify_lead(
         payload={"source": payload.source},
     )
     db.commit()
+    db.refresh(lead)
+    return lead
+
+
+@router.post("/queue", response_model=LeadRead)
+def create_queued_lead(
+    payload: LeadCreate,
+    principal=Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    org = principal.organization
+    owner_user_id = principal.user.id if principal.user else None
+    lead = dedupe_lead(db, org.id, payload.email, payload.phone)
+    if lead and not lead_is_visible(db, principal, lead):
+        raise HTTPException(status_code=409, detail="A lead with this email or phone already exists in this organization.")
+    if not lead:
+        lead = Lead(
+            organization_id=org.id, name=payload.name, company=payload.company,
+            email=payload.email, phone=payload.phone, source=payload.source,
+            notes=payload.notes, payload_json=json.dumps(payload.attributes),
+        )
+        db.add(lead)
+        db.flush()
+        ensure_lead_state(db, lead, owner_user_id=owner_user_id, assigned_by_user_id=owner_user_id)
+        record_activity(db, lead, "lead.created", "Lead created", actor_user_id=owner_user_id)
+
+    pending = db.scalar(select(QualificationJob.id).where(
+        QualificationJob.lead_id == lead.id,
+        QualificationJob.organization_id == org.id,
+        QualificationJob.status.in_(("queued", "processing", "retry")),
+    ).limit(1))
+    if not pending:
+        enqueue_qualification(db, org, lead)
+    else:
+        db.commit()
     db.refresh(lead)
     return lead
 
@@ -342,9 +388,20 @@ def lead_inbox(
         stmt.order_by(ordering, Lead.created_at.desc()).offset(offset).limit(limit)
     ).all()
 
+    lead_ids = [lead.id for lead, _, _, _ in rows]
+    latest_jobs = {}
+    if lead_ids:
+        jobs = db.scalars(select(QualificationJob).where(
+            QualificationJob.organization_id == org.id,
+            QualificationJob.lead_id.in_(lead_ids),
+        ).order_by(QualificationJob.created_at.desc(), QualificationJob.id.desc())).all()
+        for job in jobs:
+            latest_jobs.setdefault(job.lead_id, job)
+
     result: list[LeadInboxRead] = []
     for lead, assignment, lifecycle, owner in rows:
         base = LeadRead.model_validate(lead).model_dump()
+        job = latest_jobs.get(lead.id)
         result.append(
             LeadInboxRead(
                 **base,
@@ -355,6 +412,13 @@ def lead_inbox(
                 handoff_reason=lifecycle.handoff_reason if lifecycle else None,
                 last_contact_at=lifecycle.last_contact_at if lifecycle else None,
                 next_followup_at=lifecycle.next_followup_at if lifecycle else None,
+                qualification_state=job.status if job else None,
+                qualification_message=(
+                    "Scoring delayed by the provider. It will retry automatically."
+                    if job and job.status == "retry" and (job.last_error or "").startswith("Groq rate limit reached.")
+                    else "Scoring failed. Select this lead and choose Requalify to try again."
+                    if job and job.status == "failed" else None
+                ),
             )
         )
     return result
@@ -462,6 +526,37 @@ def bulk_requalify_leads(
         succeeded=len(succeeded),
         skipped=len(payload.lead_ids) - len(succeeded),
         lead_ids=succeeded,
+    )
+
+
+@router.post("/bulk/queue-qualification", response_model=BulkLeadResult)
+def bulk_queue_qualification(
+    payload: BulkLeadIds,
+    principal=Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    queued = []
+    for lead_id in dict.fromkeys(payload.lead_ids):
+        lead = db.scalar(select(Lead).where(
+            Lead.id == lead_id,
+            Lead.organization_id == principal.organization.id,
+        ))
+        if not lead or not lead_is_visible(db, principal, lead):
+            continue
+        pending = db.scalar(select(QualificationJob.id).where(
+            QualificationJob.lead_id == lead.id,
+            QualificationJob.organization_id == principal.organization.id,
+            QualificationJob.status.in_(("queued", "processing", "retry")),
+        ).limit(1))
+        if pending:
+            continue
+        enqueue_qualification(db, principal.organization, lead)
+        queued.append(lead_id)
+    return BulkLeadResult(
+        requested=len(payload.lead_ids),
+        succeeded=len(queued),
+        skipped=len(payload.lead_ids) - len(queued),
+        lead_ids=queued,
     )
 
 

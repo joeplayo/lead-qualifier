@@ -187,6 +187,7 @@ tbody tr:hover{background:#141922}
 @media(max-width:780px){
  .auth-card{grid-template-columns:1fr}.auth-story{display:none}.auth-form-wrap{padding:30px}
  .app-shell{display:block}.sidebar{display:none}.main{padding:0 16px 40px}.mobile-menu{display:inline-flex}
+ .sidebar.mobile-open{display:flex;position:fixed;inset:0 auto 0 0;z-index:90;width:min(290px,85vw);overflow-y:auto;box-shadow:0 0 0 100vmax rgba(0,0,0,.55)}
  .topbar{height:70px}.top-title p{display:none}.top-actions .desktop-only{display:none}
  .kpis{grid-template-columns:1fr 1fr}.kpi:last-child{grid-column:1/-1}
  .section-head{align-items:flex-start;flex-direction:column}.inbox-toolbar{grid-template-columns:1fr}.inbox-toolbar .searchbox{grid-column:auto}
@@ -220,9 +221,21 @@ tbody tr:hover{background:#141922}
           <button id="showRegister">Create account</button>
         </div>
         <form id="loginForm">
-          <label>Email</label><input id="loginEmail" type="email" autocomplete="email" required>
+          <label>Email or username</label><input id="loginEmail" type="text" autocomplete="username" required>
           <label>Password</label><input id="loginPassword" type="password" autocomplete="current-password" required>
           <button class="btn full">Log in</button><div class="error" id="loginError"></div>
+          <button type="button" class="btn ghost small" id="showForgotPassword">Forgot password?</button>
+        </form>
+        <form id="forgotPasswordForm" class="hidden">
+          <p class="muted">Enter your account email and we'll send a reset link.</p>
+          <label>Email</label><input id="forgotEmail" type="email" autocomplete="email" required>
+          <button class="btn full">Send reset link</button><div id="forgotMessage" role="status"></div>
+          <button type="button" class="btn ghost small" id="backToLogin">Back to login</button>
+        </form>
+        <form id="resetPasswordForm" class="hidden">
+          <label>New password (10+ characters)</label><input id="resetPassword" type="password" minlength="10" autocomplete="new-password" required>
+          <label>Confirm password</label><input id="confirmResetPassword" type="password" minlength="10" autocomplete="new-password" required>
+          <button class="btn full">Update password</button><div id="resetMessage" role="status"></div>
         </form>
         <form id="registerForm" class="hidden">
           <label>Email</label><input id="regEmail" type="email" autocomplete="email" required>
@@ -238,15 +251,18 @@ tbody tr:hover{background:#141922}
 </section>
 
 <section id="appView" class="app-shell hidden">
-  <aside class="sidebar">
+  <aside class="sidebar" id="mainSidebar">
     <div class="brand"><div class="brand-mark">L</div> LeadLift</div>
+    <button class="btn ghost small mobile-menu" id="closeMobileMenu">Close menu</button>
     <div class="nav-label">Workspace</div>
     <button class="nav-btn active" data-view="inbox"><span class="nav-dot"></span>Lead inbox</button>
     <button class="nav-btn" data-view="add"><span class="nav-dot"></span>Add lead</button>
+    <button class="nav-btn" data-view="integrations"><span class="nav-dot"></span>Imports & CRM</button>
+    <button class="nav-btn" data-view="communications"><span class="nav-dot"></span>Communications</button>
+    <button class="nav-btn" data-view="outreach"><span class="nav-dot"></span>AI Sales Rep</button>
+    <div class="nav-label">Settings</div>
     <button class="nav-btn" data-view="rules"><span class="nav-dot"></span>Qualification rules</button>
     <button class="nav-btn" data-view="automations"><span class="nav-dot"></span>Automations</button>
-    <button class="nav-btn" data-view="integrations"><span class="nav-dot"></span>Imports & CRM</button>
-    <button class="nav-btn" data-view="outreach"><span class="nav-dot"></span>AI Sales Rep</button>
     <button class="nav-btn" data-view="team"><span class="nav-dot"></span>Team</button>
     <div class="nav-label">Account</div>
     <button class="nav-btn" id="billingNav"><span class="nav-dot"></span>Billing</button>
@@ -269,7 +285,7 @@ tbody tr:hover{background:#141922}
         <p id="orgLine"></p>
       </div>
       <div class="top-actions">
-        <button class="btn ghost small mobile-menu" id="mobileInbox">Inbox</button>
+        <button class="btn ghost small mobile-menu" id="mobileInbox" aria-controls="mainSidebar" aria-expanded="false">Menu</button>
         <button class="btn secondary small desktop-only" data-view-target="rules">Edit scoring rules</button>
         <button class="btn small" data-view-target="add">+ Add lead</button>
       </div>
@@ -279,8 +295,10 @@ tbody tr:hover{background:#141922}
       <section id="view-inbox" class="view active">
         <div class="section-head">
           <div><h2>Lead inbox</h2><p>Work, assign, qualify, and hand leads to the AI Sales Rep from one place.</p></div>
-          <button id="refreshInbox" class="btn secondary small">Refresh</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn secondary small" data-view-target="integrations">Import leads</button><button id="refreshInbox" class="btn secondary small">Refresh</button></div>
         </div>
+
+        <div id="workerStatus" class="help" role="status" style="margin-bottom:12px">Checking scoring service…</div>
 
         <div class="kpis">
           <div class="kpi"><div class="kpi-label">All leads</div><div class="kpi-value" id="kpiTotal">—</div><div class="kpi-sub">captured</div></div>
@@ -332,7 +350,7 @@ tbody tr:hover{background:#141922}
               <div class="wide"><label>Source</label><input id="source" placeholder="Website, referral, Facebook…"></div>
               <div class="wide"><label>Lead notes</label><textarea id="notes" placeholder="What did the lead ask for? Include timing, location, project details, or buying intent only if the lead supplied them."></textarea></div>
             </div>
-            <button type="submit" class="btn" id="scoreLeadBtn">Score lead</button>
+            <button type="submit" class="btn" id="scoreLeadBtn">Add and score lead</button>
             <div class="help" style="margin-top:8px">If this email or phone already exists, LeadLift reuses the existing lead instead of creating another copy.</div>
             <div class="error" id="formError"></div>
           </form>
@@ -461,24 +479,30 @@ Keep the API server and worker running together. PostgreSQL is recommended befor
         </div>
       </section>
 
-      <section id="view-outreach" class="view">
-        <div class="section-head">
-          <div><h2>AI Sales Rep</h2><p>Behavior-driven lead nurturing that observes context, reasons about the next move, and hands off when a human should take over.</p></div>
-          <button id="refreshOutreach" class="btn secondary small">Refresh</button>
+      <section id="view-communications" class="view">
+        <div class="section-head"><div><h2>Communications</h2><p>Connect your messaging providers and contact leads from their records.</p></div></div>
+        <div class="ops-grid">
+          <div class="panel">
+            <h3>Twilio texting</h3>
+            <p class="muted">Connect a messaging-enabled Twilio number. Your Auth Token is encrypted before it is stored.</p>
+            <div id="twilioSummary" class="paid-note">Loading connection…</div>
+            <label>Account SID</label><input id="twilioAccountSid" autocomplete="off" placeholder="AC…">
+            <label>Auth Token</label><input id="twilioAuthToken" type="password" autocomplete="new-password">
+            <label>Twilio phone number</label><input id="twilioPhone" type="tel" placeholder="+15551234567">
+            <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input id="twilioAIEnabled" type="checkbox" style="width:auto"> Allow the AI Sales Rep to send texts when live mode is on</label>
+            <button id="connectTwilio" class="btn" style="margin-top:12px">Save Twilio connection</button>
+            <button id="disconnectTwilio" class="btn ghost" style="margin-top:12px">Disable Twilio</button>
+            <div id="twilioMessage" role="status"></div>
+            <div id="twilioWebhookInfo" class="hidden" style="margin-top:12px">
+              <label>Incoming message webhook</label><div class="copy-row"><input id="twilioInboundUrl" readonly><button id="copyTwilioInbound" class="btn secondary small">Copy</button></div>
+              <div id="twilioPublicWarning" class="help"></div>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Unmatched texts</h3>
+            <div id="twilioUnmatched" class="endpoint-list"><div class="empty">No unmatched texts.</div></div>
+          </div>
         </div>
-
-        <div class="ai-rep-banner" id="aiModeBanner">
-          <div><strong id="aiModeTitle">Sandbox is on</strong><span id="aiModeText">The AI can reason, write, wait, stop, and hand off — but it will not contact real people yet.</span></div>
-          <div class="mode-pill" id="aiModePill">SAFE TEST MODE</div>
-        </div>
-
-        <div class="metric-strip" style="margin-bottom:16px">
-          <div class="metric-mini"><span>Active leads</span><strong id="aiMetricActive">—</strong></div>
-          <div class="metric-mini"><span>Decisions queued</span><strong id="aiMetricQueued">—</strong></div>
-          <div class="metric-mini"><span>Human handoffs</span><strong id="aiMetricHandoffs">—</strong></div>
-          <div class="metric-mini"><span>Simulated messages</span><strong id="aiMetricMessages">—</strong></div>
-        </div>
-
         <div class="ops-grid" style="margin-bottom:16px">
           <div class="panel">
             <h3 style="margin:0 0 6px;font-size:17px">Email delivery</h3>
@@ -528,6 +552,26 @@ Keep the API server and worker running together. PostgreSQL is recommended befor
             <div class="section-head" style="margin-bottom:8px"><div><h3 style="margin:0;font-size:17px">Email approval queue</h3><p>Mode B pauses AI-authored responses after a real lead reply until a manager approves them.</p></div><button id="refreshEmailApprovals" class="btn secondary small">Refresh</button></div>
             <div id="emailApprovalQueue"><div class="empty">No email drafts waiting for approval.</div></div>
           </div>
+        </div>
+
+      </section>
+
+      <section id="view-outreach" class="view">
+        <div class="section-head">
+          <div><h2>AI Sales Rep</h2><p>Behavior-driven lead nurturing that observes context, reasons about the next move, and hands off when a human should take over.</p></div>
+          <button id="refreshOutreach" class="btn secondary small">Refresh</button>
+        </div>
+
+        <div class="ai-rep-banner" id="aiModeBanner">
+          <div><strong id="aiModeTitle">Sandbox is on</strong><span id="aiModeText">The AI can reason, write, wait, stop, and hand off — but it will not contact real people yet.</span></div>
+          <div class="mode-pill" id="aiModePill">SAFE TEST MODE</div>
+        </div>
+
+        <div class="metric-strip" style="margin-bottom:16px">
+          <div class="metric-mini"><span>Active leads</span><strong id="aiMetricActive">—</strong></div>
+          <div class="metric-mini"><span>Decisions queued</span><strong id="aiMetricQueued">—</strong></div>
+          <div class="metric-mini"><span>Human handoffs</span><strong id="aiMetricHandoffs">—</strong></div>
+          <div class="metric-mini"><span>Simulated messages</span><strong id="aiMetricMessages">—</strong></div>
         </div>
 
         <div class="ops-grid">
@@ -651,13 +695,35 @@ async function jfetch(url,opt={}){
   return b
 }
 function toggleAuth(register=false){
+  $('forgotPasswordForm').classList.add('hidden');$('resetPasswordForm').classList.add('hidden');
   $('loginForm').classList.toggle('hidden',register);$('registerForm').classList.toggle('hidden',!register);
   $('showLogin').classList.toggle('active',!register);$('showRegister').classList.toggle('active',register)
 }
 $('showLogin').onclick=()=>toggleAuth(false);$('showRegister').onclick=()=>toggleAuth(true);
+$('showForgotPassword').onclick=()=>{$('loginForm').classList.add('hidden');$('forgotPasswordForm').classList.remove('hidden');$('forgotEmail').value=$('loginEmail').value.includes('@')?$('loginEmail').value:''};
+$('backToLogin').onclick=()=>toggleAuth(false);
+let resetToken=new URLSearchParams(location.hash.slice(1)).get('reset');
+if(resetToken){
+  history.replaceState(null,'',location.pathname+location.search);
+  $('loginForm').classList.add('hidden');$('resetPasswordForm').classList.remove('hidden')
+}
+$('forgotPasswordForm').onsubmit=async e=>{
+  e.preventDefault();const message=$('forgotMessage');message.textContent='';
+  try{const result=await jfetch('/api/v1/auth/forgot-password',{method:'POST',body:JSON.stringify({email:$('forgotEmail').value})});message.className='success';message.textContent=result.message}
+  catch(error){message.className='error';message.textContent=error.message}
+};
+$('resetPasswordForm').onsubmit=async e=>{
+  e.preventDefault();const message=$('resetMessage');message.textContent='';
+  if($('resetPassword').value!==$('confirmResetPassword').value){message.className='error';message.textContent='Passwords do not match.';return}
+  try{
+    await jfetch('/api/v1/auth/reset-password',{method:'POST',body:JSON.stringify({token:resetToken,password:$('resetPassword').value})});
+    resetToken=null;toggleAuth(false);$('loginError').className='success';$('loginError').textContent='Password updated. Please log in.'
+  }catch(error){message.className='error';message.textContent=error.message}
+};
 
-const pageTitles={inbox:'Lead inbox',add:'Add lead',rules:'Qualification rules',automations:'Automations',integrations:'Imports & CRM',outreach:'AI Sales Rep',team:'Team & permissions'};
+const pageTitles={inbox:'Lead inbox',add:'Add lead',rules:'Qualification rules',automations:'Automations',integrations:'Imports & CRM',communications:'Communications',outreach:'AI Sales Rep',team:'Team & permissions'};
 function setView(name){
+  $('mainSidebar').classList.remove('mobile-open');$('mobileInbox').setAttribute('aria-expanded','false');
   document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
   const view=$(`view-${name}`);if(view)view.classList.add('active');
   document.querySelectorAll('.nav-btn[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===name));
@@ -665,13 +731,20 @@ function setView(name){
   if(name==='rules'&&!state.profile)loadProfile();
   if(name==='automations')loadAutomations();
   if(name==='integrations')loadIntegrations();
+  if(name==='communications')loadCommunications();
   if(name==='outreach')loadOutreach();
   if(name==='team')loadTeam();
   if(name==='inbox')loadInbox()
 }
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
 document.querySelectorAll('[data-view-target]').forEach(b=>b.onclick=()=>setView(b.dataset.viewTarget));
-$('mobileInbox').onclick=()=>setView('inbox');
+$('mobileInbox').onclick=()=>{
+  const open=$('mainSidebar').classList.toggle('mobile-open');
+  $('mobileInbox').setAttribute('aria-expanded',String(open))
+};
+$('closeMobileMenu').onclick=()=>{
+  $('mainSidebar').classList.remove('mobile-open');$('mobileInbox').setAttribute('aria-expanded','false');$('mobileInbox').focus()
+};
 
 async function loadMe(){
   try{
@@ -722,7 +795,48 @@ async function loadLeads(){
     renderLeads(a);updateSourceOptions(a);renderBulkBar();syncAITestLeadOptions()
   }catch(e){w.innerHTML=`<div class="empty"><strong>Could not load leads</strong>${esc(e.message)}</div>`}
 }
-async function loadInbox(){await Promise.all([loadLeads(),loadStats()])}
+async function loadWorkerStatus(){
+  try{
+    const status=await jfetch('/api/v1/automations/worker-status');
+    $('workerStatus').textContent=!status.groq_configured?'Groq API key is not configured. Add it to your .env file.':
+      status.worker_active?'Scoring service is running.':'Scoring worker not detected. Start the worker to process queued leads.'
+  }catch(e){$('workerStatus').textContent='Could not check the scoring service.'}
+}
+
+async function loadCommunications(){
+  await loadEmailAutomation();
+  const canConfigure=state.me&&['admin','superuser'].includes(state.me.role);
+  $('connectTwilio').disabled=!canConfigure;
+  $('disconnectTwilio').disabled=!canConfigure;
+  if(!canConfigure){$('twilioSummary').textContent='A workspace admin manages provider connections.';return}
+  try{
+    const [connection,unmatched]=await Promise.all([jfetch('/api/v1/communications/twilio'),jfetch('/api/v1/communications/twilio/unmatched')]);
+    $('twilioSummary').textContent=connection.connected?`Settings saved: ${connection.sender_phone}`:'No Twilio number connected.';
+    $('disconnectTwilio').disabled=!connection.connected;
+    $('twilioAccountSid').value=connection.account_sid||'';$('twilioPhone').value=connection.sender_phone||'';
+    $('twilioAIEnabled').checked=!!connection.ai_enabled;
+    $('twilioWebhookInfo').classList.toggle('hidden',!connection.connected);
+    if(connection.connected){
+      $('twilioInboundUrl').value=connection.inbound_url;
+      $('twilioPublicWarning').textContent=connection.public_https?'Configure this URL in Twilio for incoming messages.':'Incoming texts need a public HTTPS APP_BASE_URL and a reachable webhook.'
+    }
+    $('twilioUnmatched').innerHTML=unmatched.length?unmatched.map(m=>`<div class="endpoint-row"><strong>${esc(m.from_phone)}</strong><span>${esc(m.body)} · ${esc(dateText(m.created_at))}</span></div>`).join(''):'<div class="empty">No unmatched texts.</div>'
+  }catch(error){$('twilioSummary').textContent=error.message}
+}
+$('connectTwilio').onclick=async()=>{
+  const button=$('connectTwilio');button.disabled=true;$('twilioMessage').textContent='';
+  try{
+    await jfetch('/api/v1/communications/twilio',{method:'POST',body:JSON.stringify({account_sid:$('twilioAccountSid').value.trim(),auth_token:$('twilioAuthToken').value,sender_phone:$('twilioPhone').value.trim(),ai_enabled:$('twilioAIEnabled').checked})});
+    $('twilioAuthToken').value='';$('twilioMessage').className='success';$('twilioMessage').textContent='Twilio settings saved. Send a test message to verify them.';await loadCommunications()
+  }catch(error){$('twilioMessage').className='error';$('twilioMessage').textContent=error.message}
+  finally{button.disabled=false}
+};
+$('copyTwilioInbound').onclick=()=>navigator.clipboard.writeText($('twilioInboundUrl').value).then(()=>toast('Webhook copied'));
+$('disconnectTwilio').onclick=async()=>{
+  try{await jfetch('/api/v1/communications/twilio',{method:'DELETE'});toast('Twilio disabled');await loadCommunications()}
+  catch(error){$('twilioMessage').className='error';$('twilioMessage').textContent=error.message}
+};
+async function loadInbox(){await Promise.all([loadLeads(),loadStats(),loadWorkerStatus()])}
 function updateSourceOptions(rows){
   const el=$('sourceFilter'),current=el.value;
   const sources=[...new Set(rows.map(x=>x.source).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
@@ -732,6 +846,11 @@ function updateSourceOptions(rows){
   if(merged.includes(current))el.value=current
 }
 function statusBadge(s){const cls=String(s||'pending').toLowerCase();return `<span class="badge ${esc(cls)}">${esc(s||'Pending')}</span>`}
+function qualificationStatus(lead){
+  const labels={queued:'Scoring queued',processing:'Scoring',retry:'Scoring delayed',failed:'Scoring failed'};
+  const label=labels[lead.qualification_state];
+  return label?`<div class="lead-sub" title="${esc(lead.qualification_message||label)}">${esc(label)}</div>`:''
+}
 function aiState(x){
   const stateName=x.automation_state||'eligible';
   return `<span class="ai-state ${esc(stateName)}">${esc(stateName)}</span>`
@@ -748,7 +867,7 @@ function renderLeads(a){
       <td class="checkbox-cell"><input class="lead-check" type="checkbox" data-select-lead="${esc(x.id)}" ${state.selected.has(x.id)?'checked':''} aria-label="Select ${esc(x.name||x.company||'lead')}"></td>
       <td><span class="lead-link">${esc(x.name||x.company||'Unnamed lead')}</span><div class="lead-sub">${esc(x.company&&x.name?x.company:x.email||x.phone||'')}</div></td>
       <td><span class="score">${esc(x.score??'—')}</span><span class="muted"> / 10</span></td>
-      <td>${statusBadge(x.status)}</td>
+      <td>${statusBadge(x.status)}${qualificationStatus(x)}</td>
       <td>${esc(x.owner_email||'Unassigned')}</td>
       <td>${aiState(x)}</td>
       <td>${esc(x.source||'—')}</td>
@@ -793,14 +912,14 @@ async function loadBulkOwners(){
 async function runBulk(path,body,successText){
   if(!state.selected.size)return;
   const result=await jfetch(path,{method:'POST',body:JSON.stringify({...body,lead_ids:[...state.selected]})});
-  state.selected.clear();await loadInbox();toast(`${successText}: ${result.succeeded}`)
+  state.selected.clear();await loadInbox();toast(`${successText}: ${result.succeeded}${result.skipped?` · skipped: ${result.skipped}`:''}`)
 }
 $('bulkAIRep').onclick=async()=>{
   try{await runBulk('/api/v1/leads/bulk/ai-rep/start',{},'AI Rep started')}catch(e){toast(e.message)}
 };
 $('bulkRequalify').onclick=async()=>{
   if(!confirm(`Re-run AI qualification for ${state.selected.size} selected lead(s)? This uses qualification credits.`))return;
-  try{await runBulk('/api/v1/leads/bulk/requalify',{},'Requalified')}catch(e){toast(e.message)}
+  try{await runBulk('/api/v1/leads/bulk/queue-qualification',{},'Queued for scoring')}catch(e){toast(e.message)}
 };
 $('bulkAssign').onclick=async()=>{
   try{await runBulk('/api/v1/leads/bulk/assign',{owner_user_id:$('bulkOwner').value||null},'Assigned')}catch(e){toast(e.message)}
@@ -921,9 +1040,9 @@ async function openLead(id){
         <div class="score-card" style="text-align:left"><span class="muted" style="font-size:10px;text-transform:uppercase;letter-spacing:.07em">Next action</span><div style="font-size:13px;line-height:1.5;margin-top:6px">${esc(x.next_action||'Review manually.')}</div></div>
       </div>
 
-      ${managementPanel}
+      ${manager?`<details class="detail-block"><summary style="cursor:pointer;font-weight:700">Edit lead and settings</summary>${managementPanel}</details>`:managementPanel}
 
-      ${!manager?`<div class="detail-block"><h3>Qualification reason</h3><p>${esc(x.reason||'No reason available.')}</p></div>`:''}
+      <div class="detail-block"><h3>Qualification reason</h3><p>${esc(x.reason||'No reason available.')}</p></div>
       <div class="detail-block"><h3>Lifecycle</h3>
         <div class="contact-grid">
           <div class="contact-item"><span>Stage</span><div>${esc(ops.stage)}</div></div>
@@ -934,13 +1053,23 @@ async function openLead(id){
       </div>
       ${attrs.length&&!manager?`<div class="detail-block"><h3>Custom attributes</h3><div class="contact-grid">${attrs.map(([k,v])=>`<div class="contact-item"><span>${esc(k)}</span><div>${esc(typeof v==='object'?JSON.stringify(v):v)}</div></div>`).join('')}</div></div>`:''}
       <div class="detail-block">
+        <h3>Conversation</h3>
+        <div class="conversation">${conversation.length?conversation.slice(-12).map(m=>`<div class="message ${esc(m.direction)}"><div class="message-meta">${esc(m.direction)} · ${esc(m.channel)} · ${esc(m.status)} · ${esc(dateText(m.created_at))}</div>${esc(m.body)}</div>`).join(''):'<div class="muted">No messages yet.</div>'}</div>
+        <form id="leadMessageForm" style="margin-top:14px">
+          <label>Channel</label><select id="leadMessageChannel"><option value="email">Email</option><option value="sms">Text message</option></select>
+          <div id="leadSubjectWrap"><label>Subject</label><input id="leadMessageSubject" value="Following up"></div>
+          <label>Message</label><textarea id="leadMessageBody" required></textarea>
+          <div class="help">Sending delivers a real message through your connected provider.</div>
+          <button class="btn small" id="leadMessageSend" style="margin-top:8px">Send message</button><div id="leadMessageError" class="error" role="status"></div>
+        </form>
+      </div>
+      <div class="detail-block">
         <h3>AI Sales Rep</h3>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
           <button class="btn small" id="leadAIStart">Start</button>
           <button class="btn secondary small" id="leadAIPause">Pause</button>
           <button class="btn secondary small" id="leadAIResume">Resume</button>
         </div>
-        <div class="conversation">${conversation.length?conversation.slice(-8).map(m=>`<div class="message ${esc(m.direction)}"><div class="message-meta">${esc(m.direction)} · ${esc(m.channel)} · ${esc(dateText(m.created_at))}</div>${esc(m.body)}</div>`).join(''):'<div class="muted">No AI conversation yet.</div>'}</div>
       </div>
       <div class="detail-block"><h3>Activity timeline</h3><div class="timeline">${activities.length?activities.slice(0,12).map(a=>`<div class="timeline-item"><strong>${esc(a.summary)}</strong><span>${esc(a.kind)}${a.channel?` · ${esc(a.channel)}`:''} · ${esc(dateText(a.created_at))}</span></div>`).join(''):'<div class="muted">No activity yet.</div>'}</div></div>
       <div class="detail-block"><h3>Qualification</h3><p>Last scored: ${esc(dateText(x.qualified_at))}</p><button class="btn secondary small" id="requalifyBtn" style="margin-top:12px">Re-run qualification</button><div id="requalifyError" class="error"></div></div>`;
@@ -953,6 +1082,17 @@ async function openLead(id){
     $('leadAIStart').onclick=()=>leadAIAction(x.id,'start');
     $('leadAIPause').onclick=()=>leadAIAction(x.id,'pause');
     $('leadAIResume').onclick=()=>leadAIAction(x.id,'resume');
+    $('leadMessageChannel').onchange=()=>{$('leadSubjectWrap').classList.toggle('hidden',$('leadMessageChannel').value!=='email')};
+    let messageKey=crypto.randomUUID();
+    $('leadMessageForm').onsubmit=async e=>{
+      e.preventDefault();const button=$('leadMessageSend');button.disabled=true;$('leadMessageError').textContent='';
+      const body={request_key:messageKey,channel:$('leadMessageChannel').value,subject:$('leadMessageSubject').value,body:$('leadMessageBody').value};
+      try{
+        const sent=await jfetch(`/api/v1/communications/leads/${encodeURIComponent(x.id)}/messages`,{method:'POST',body:JSON.stringify(body)});
+        toast(`Message ${sent.status}`);messageKey=crypto.randomUUID();await openLead(x.id)
+      }catch(error){$('leadMessageError').textContent=error.message}
+      finally{if($('leadMessageSend'))$('leadMessageSend').disabled=false}
+    };
     $('requalifyBtn').onclick=()=>requalifyLead(x.id)
   }catch(e){$('drawerBody').innerHTML=`<div class="empty"><strong>Could not load lead</strong>${esc(e.message)}</div>`}
 }
@@ -1028,7 +1168,7 @@ $('closeDrawer').onclick=closeDrawer;$('drawerBackdrop').onclick=closeDrawer;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
 async function requalifyLead(id){
   const b=$('requalifyBtn');b.disabled=true;b.textContent='Scoring…';$('requalifyError').textContent='';
-  try{await jfetch(`/api/v1/leads/${encodeURIComponent(id)}/requalify`,{method:'POST'});toast('Lead requalified');await Promise.all([openLead(id),loadInbox(),loadUsage()])}
+  try{const result=await jfetch('/api/v1/leads/bulk/queue-qualification',{method:'POST',body:JSON.stringify({lead_ids:[id]})});toast(result.succeeded?'Queued for scoring':'This lead is already queued');await Promise.all([openLead(id),loadInbox(),loadUsage()])}
   catch(e){$('requalifyError').textContent=e.message;b.disabled=false;b.textContent='Re-run qualification'}
 }
 
@@ -1317,9 +1457,9 @@ async function loadOutreach(){
       $('aiModeText').textContent='The AI can reason, write, wait, stop, and hand off — but it will not contact real people.';
       $('aiModePill').textContent='SAFE TEST MODE'
     }else{
-      $('aiModeTitle').textContent='Live email is on';
-      $('aiModeText').textContent=selectedEmail?`Outbound email uses ${selectedEmail.provider} as ${selectedEmail.sender_email}. Existing stop and handoff guardrails remain active.`:'Live mode needs an active email provider.';
-      $('aiModePill').textContent='LIVE EMAIL'
+      $('aiModeTitle').textContent='Live outreach is on';
+      $('aiModeText').textContent=selectedEmail?`Email uses ${selectedEmail.provider} as ${selectedEmail.sender_email}. AI texting is controlled in Communications.`:'AI texting is controlled in Communications.';
+      $('aiModePill').textContent='LIVE OUTREACH'
     }
     $('sendSimulatedReply').disabled=!settings.sandbox_mode;
     const canManage=canManageLeads();
@@ -1399,11 +1539,11 @@ $('createTeamUser').onclick=async()=>{
 $('loginForm').onsubmit=async e=>{e.preventDefault();$('loginError').textContent='';try{await jfetch('/api/v1/auth/login',{method:'POST',body:JSON.stringify({email:$('loginEmail').value,password:$('loginPassword').value})});await loadMe()}catch(x){$('loginError').textContent=x.message}};
 $('registerForm').onsubmit=async e=>{e.preventDefault();$('regError').textContent='';try{const me=await jfetch('/api/v1/auth/register',{method:'POST',body:JSON.stringify({email:$('regEmail').value,password:$('regPassword').value,organization_name:$('regOrg').value,industry:$('regIndustry').value})});state.me=me;showApp(me);$('apiKey').textContent=me.api_key;$('apiKeyPanel').classList.remove('hidden');await Promise.all([loadInbox(),loadUsage(),loadProfile()]);setView('rules')}catch(x){$('regError').textContent=x.message}};
 $('leadForm').onsubmit=async e=>{
-  e.preventDefault();$('formError').textContent='';const b=$('scoreLeadBtn');b.disabled=true;b.textContent='Qualifying…';
+  e.preventDefault();$('formError').textContent='';const b=$('scoreLeadBtn');b.disabled=true;b.textContent='Adding…';
   const body={name:$('name').value,company:$('company').value,email:$('email').value,phone:$('phone').value,source:$('source').value,notes:$('notes').value,attributes:{}};
-  try{const lead=await jfetch('/api/v1/leads',{method:'POST',body:JSON.stringify(body)});e.target.reset();await Promise.all([loadInbox(),loadUsage()]);setView('inbox');toast(`Lead scored ${lead.score}/10 · ${lead.status}`);openLead(lead.id)}
+  try{const lead=await jfetch('/api/v1/leads/queue',{method:'POST',body:JSON.stringify(body)});e.target.reset();await Promise.all([loadInbox(),loadUsage()]);setView('inbox');toast('Lead added and queued for scoring');openLead(lead.id)}
   catch(x){$('formError').textContent=x.message}
-  finally{b.disabled=false;b.textContent='Score lead'}
+  finally{b.disabled=false;b.textContent='Add and score lead'}
 };
 async function billingPortal(){try{const x=await jfetch('/api/v1/billing/portal',{method:'POST'});location.href=x.url}catch(e){toast(e.message)}}
 $('billingNav').onclick=billingPortal;
@@ -1412,7 +1552,7 @@ async function logout(){await fetch('/api/v1/auth/logout',{method:'POST'});locat
 $('logoutNav').onclick=logout;
 
 setInterval(()=>{if(state.me&&document.visibilityState==='visible'&&$('view-inbox').classList.contains('active'))loadInbox()},10000);
-loadMe();
+if(!resetToken)loadMe();
 </script>
 </body>
 </html>

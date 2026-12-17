@@ -68,6 +68,17 @@ class AuthSession(Base):
 
     user = relationship("User", back_populates="sessions")
 
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class QualificationProfile(Base):
     __tablename__ = "qualification_profiles"
 
@@ -155,6 +166,13 @@ class QualificationJob(Base):
     organization = relationship("Organization", back_populates="qualification_jobs")
     lead = relationship("Lead", back_populates="qualification_jobs")
     inbound_endpoint = relationship("InboundEndpoint", back_populates="jobs")
+
+
+class WorkerHeartbeat(Base):
+    __tablename__ = "worker_heartbeats"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
 
 
 class NotificationEndpoint(Base):
@@ -377,6 +395,66 @@ class ConversationMessage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
+class TwilioConnection(Base):
+    __tablename__ = "twilio_connections"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    account_sid: Mapped[str] = mapped_column(String(34), nullable=False)
+    sender_phone: Mapped[str] = mapped_column(String(20), nullable=False, unique=True)
+    credentials_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    ai_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class MessageAttempt(Base):
+    __tablename__ = "message_attempts"
+    __table_args__ = (UniqueConstraint("organization_id", "request_key", name="uq_message_attempt_key"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    request_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    payload_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    message_id: Mapped[str] = mapped_column(ForeignKey("conversation_messages.id", ondelete="CASCADE"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TwilioInboundReceipt(Base):
+    __tablename__ = "twilio_inbound_receipts"
+    __table_args__ = (UniqueConstraint("connection_id", "provider_message_id", name="uq_twilio_inbound_message"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    connection_id: Mapped[str] = mapped_column(ForeignKey("twilio_connections.id", ondelete="CASCADE"), nullable=False, index=True)
+    provider_message_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    from_phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    body: Mapped[str] = mapped_column(Text, default="")
+    lead_id: Mapped[str | None] = mapped_column(ForeignKey("leads.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TwilioDeliveryStatus(Base):
+    __tablename__ = "twilio_delivery_statuses"
+    __table_args__ = (UniqueConstraint("connection_id", "provider_message_id", name="uq_twilio_delivery_message"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    connection_id: Mapped[str] = mapped_column(ForeignKey("twilio_connections.id", ondelete="CASCADE"), nullable=False, index=True)
+    provider_message_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class SmsOptOut(Base):
+    __tablename__ = "sms_opt_outs"
+    __table_args__ = (UniqueConstraint("organization_id", "phone", name="uq_sms_opt_out_org_phone"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AIRepDecision(Base):
     __tablename__ = "ai_rep_decisions"
 
@@ -448,3 +526,23 @@ class EmailInboundReceipt(Base):
     auto_reply: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
+
+
+class TeamAlert(Base):
+    """One outbox row per channel. A claimed delivery is never auto-retried."""
+    __tablename__ = "team_alerts"
+    __table_args__ = (
+        UniqueConstraint("event_key", "channel", name="uq_team_alert_event_channel"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
+    event_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    lead_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    event: Mapped[str] = mapped_column(String(30), nullable=False)
+    channel: Mapped[str] = mapped_column(String(10), nullable=False)
+    mode: Mapped[str] = mapped_column(String(10), nullable=False)
+    recipient: Mapped[str] = mapped_column(String(320), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="queued", index=True)
+    outcome: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

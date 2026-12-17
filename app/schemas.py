@@ -22,6 +22,15 @@ class LoginRequest(BaseModel):
     email: str = Field(min_length=5, max_length=320)
     password: str = Field(min_length=1, max_length=200)
 
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    password: str = Field(min_length=10, max_length=200)
+
 class AuthUserRead(BaseModel):
     id: str
     email: str
@@ -321,6 +330,8 @@ class LeadInboxRead(LeadRead):
     handoff_reason: str | None = None
     last_contact_at: datetime | None = None
     next_followup_at: datetime | None = None
+    qualification_state: str | None = None
+    qualification_message: str | None = None
 
 
 class BulkLeadIds(BaseModel):
