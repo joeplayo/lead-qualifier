@@ -1089,7 +1089,8 @@ async function openLead(id){
           <button class="btn small" id="leadMessageSend" style="margin-top:8px">Send message</button><div id="leadMessageError" class="error" role="status"></div>
         </form>
         ${canTestVoicemail&&x.phone?`<div style="margin-top:14px">
-          <button type="button" class="btn ghost small" id="testVoicemail">Place voicemail test call</button>
+          <button type="button" class="btn ghost small" id="checkVoicemail">Check voicemail setup</button>
+          <button type="button" class="btn ghost small" id="testVoicemail" disabled>Place voicemail test call</button>
           <button type="button" class="btn ghost small" id="refreshVoicemailStatus">Refresh conversation</button>
           <div id="voicemailCallStatus" class="help" role="status"></div>
         </div>`:''}
@@ -1126,21 +1127,40 @@ async function openLead(id){
     };
     if($('testVoicemail')){
       const requestKey=crypto.randomUUID();
+      const voiceUrl=`/api/v1/communications/leads/${encodeURIComponent(x.id)}/voicemail`;
+      const checkButton=$('checkVoicemail');
+      const callButton=$('testVoicemail');
+      const callStatus=$('voicemailCallStatus');
+      checkButton.onclick=async()=>{
+        checkButton.disabled=true;
+        callButton.disabled=true;
+        callStatus.textContent='Checking setup without calling…';
+        try{
+          const result=await jfetch(voiceUrl+'/readiness');
+          callStatus.textContent=result.detail;
+          callButton.disabled=!result.ready;
+        }catch(error){
+          callStatus.textContent=error.message;
+        }finally{
+          checkButton.disabled=false;
+        }
+      };
       $('refreshVoicemailStatus').onclick=()=>openLead(x.id);
       $('testVoicemail').onclick=async()=>{
         if(!window.confirm(`Place a real test call to ${x.phone}? Let it go to voicemail.`))return;
         const button=$('testVoicemail');
         const status=$('voicemailCallStatus');
         button.disabled=true;
+        checkButton.disabled=true;
         status.textContent='Requesting call…';
         try{
-          const result=await jfetch(`/api/v1/communications/leads/${encodeURIComponent(x.id)}/voicemail`,{
+          const result=await jfetch(voiceUrl,{
             method:'POST',body:JSON.stringify({request_key:requestKey})
           });
           status.textContent=(voicemailStatuses[result.status]||result.status)+'. Refresh the conversation to check for updates.';
         }catch(error){
           status.textContent=error.message;
-          button.disabled=false;
+          checkButton.disabled=false;
         }
       };
     }

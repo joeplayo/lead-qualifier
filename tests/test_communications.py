@@ -331,3 +331,48 @@ def test_voicemail_timeout_does_not_place_a_second_call(scenario, monkeypatch):
     assert client.post(path, json=payload).status_code == 502
     assert client.post(path, json=payload).json()["status"] == "unknown"
     assert placed == [True]
+
+
+def test_voicemail_readiness_checks_configuration_without_sending(scenario, monkeypatch):
+    client, sessions, lead_id, _, _, _ = scenario
+    monkeypatch.setattr(communications, "queue_voicemail", lambda *args: pytest.fail("Readiness must not call Twilio"))
+    url = f"/api/v1/communications/leads/{lead_id}/voicemail/readiness"
+
+    def detail(ready):
+        response = client.get(url)
+        assert response.status_code == 200
+        assert response.json()["ready"] is ready
+        assert set(response.json()) == {"ready", "detail"}
+        return response.json()["detail"]
+
+    assert "recording and test number" in detail(False)
+    configure_voicemail(scenario, "+12025550100")
+    assert "configured voicemail test number" in detail(False)
+    configure_voicemail(scenario)
+    assert "No call was placed" in detail(True)
+    assert TestClient(app).get(url).status_code in {401, 403}
+    assert client.get(url.replace(lead_id, "missing")).status_code == 404
+
+    with sessions() as db:
+        org_id = db.get(Lead, lead_id).organization_id
+        db.add(SmsOptOut(organization_id=org_id, phone="+12025550101"))
+        db.commit()
+    assert "opted out" in detail(False)
+    with sessions() as db:
+        assert db.scalars(select(ConversationMessage)).all() == []
+
+
+@pytest.mark.parametrize("origin", [
+    "https://localhost", "https://127.0.0.1", "https://[::1]", "https://192.168.1.10",
+    "https://leadlift.local", "https://host.example:bad", "https://leadlift.example/callback",
+    "https://leadlift.example?mode=test", "http://leadlift.example",
+])
+def test_voicemail_readiness_and_call_both_reject_bad_origins(scenario, monkeypatch, origin):
+    client, _, _, _, _, _ = scenario
+    path = configure_voicemail(scenario)
+    monkeypatch.setattr(communications, "settings", replace(communications.settings, app_base_url=origin))
+    monkeypatch.setattr(communications, "queue_voicemail", lambda *args: pytest.fail("Call should be blocked"))
+    ready = client.get(path + "/readiness")
+    send = client.post(path, json={"request_key": "voice-request-1234567890"})
+    assert ready.status_code == 200 and not ready.json()["ready"]
+    assert send.status_code == 409 and send.json()["detail"] == ready.json()["detail"]

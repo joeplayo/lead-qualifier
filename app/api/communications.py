@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import re
 from urllib.parse import urlparse
@@ -223,41 +224,90 @@ def _voice_status(db: Session, message_id: str, current: set[str], status: str, 
     return result.rowcount == 1
 
 
+def _voice_test_lead(db: Session, principal, lead_id: str) -> Lead:
+    _admin(principal)
+    lead = db.scalar(select(Lead).where(
+        Lead.id == lead_id, Lead.organization_id == principal.organization.id,
+    ))
+    if not lead or not lead_is_visible(db, principal, lead):
+        raise HTTPException(status_code=404, detail="Lead not found.")
+    return lead
+
+
+def _callback_origin_is_configured(value: str) -> bool:
+    if not _https_url(value):
+        return False
+    parsed = urlparse(value)
+    host = (parsed.hostname or "").lower().rstrip(".")
+    try:
+        _ = parsed.port
+    except ValueError:
+        return False
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        if "." not in host or host.endswith((".localhost", ".local", ".internal", ".lan", ".home.arpa")):
+            return False
+    else:
+        if not address.is_global:
+            return False
+    return not any((parsed.path, parsed.params, parsed.query))
+
+
+def _voice_test_config(db: Session, organization_id: str, phone: str):
+    connection = _connection(db, organization_id)
+    if not connection:
+        raise HTTPException(status_code=409, detail="Connect a Twilio number in Communications.")
+    if not _callback_origin_is_configured(settings.app_base_url):
+        raise HTTPException(status_code=409, detail="Set APP_BASE_URL to the public HTTPS origin before placing a call.")
+    try:
+        credentials = decrypt_credentials(connection)
+    except EmailTransportError as exc:
+        raise HTTPException(status_code=503, detail="Twilio credentials are unavailable.") from exc
+    token = credentials.get("auth_token")
+    audio_url = credentials.get("voicemail_audio_url")
+    test_phone = credentials.get("voicemail_test_phone")
+    if not token or not audio_url or not test_phone:
+        raise HTTPException(status_code=409, detail="Set the voicemail recording and test number in Communications.")
+    if phone != test_phone:
+        raise HTTPException(status_code=409, detail="This lead must use your configured voicemail test number.")
+    if db.scalar(select(SmsOptOut.id).where(SmsOptOut.organization_id == organization_id, SmsOptOut.phone == phone)):
+        raise HTTPException(status_code=409, detail="This number opted out of contact.")
+    return connection, token, audio_url
+
+
+@router.get("/leads/{lead_id}/voicemail/readiness")
+def voicemail_readiness(lead_id: str, principal=Depends(require_session_user), db: Session = Depends(get_db)):
+    lead = _voice_test_lead(db, principal, lead_id)
+    try:
+        _voice_test_config(db, principal.organization.id, normalize_phone(lead.phone))
+    except HTTPException as exc:
+        if exc.status_code not in {409, 503}:
+            raise
+        return {"ready": False, "detail": exc.detail}
+    return {
+        "ready": True,
+        "detail": "Local setup checks passed. No call was placed. Twilio access, public callback reachability, and audio playback were not verified.",
+    }
+
+
 @router.post("/leads/{lead_id}/voicemail")
 def send_test_voicemail(
     lead_id: str, payload: SendRequest, principal=Depends(require_session_user), db: Session = Depends(get_db),
 ):
-    _admin(principal)
+    lead = _voice_test_lead(db, principal, lead_id)
     organization_id = principal.organization.id
-    lead = db.scalar(select(Lead).where(Lead.id == lead_id, Lead.organization_id == organization_id))
-    if not lead or not lead_is_visible(db, principal, lead):
-        raise HTTPException(status_code=404, detail="Lead not found.")
     phone = normalize_phone(lead.phone)
     payload_hash = hashlib.sha256(f"test-voicemail:{lead.id}:{phone}".encode()).hexdigest()
     existing = _existing_attempt(db, organization_id, payload.request_key, payload_hash)
     if existing:
         return _message_result(existing)
 
-    connection = _connection(db, organization_id)
-    if not connection:
-        raise HTTPException(status_code=409, detail="Connect a Twilio number in Communications.")
-    parsed_base = urlparse(settings.app_base_url)
-    if not _https_url(settings.app_base_url) or parsed_base.path or parsed_base.query:
-        raise HTTPException(status_code=409, detail="Set APP_BASE_URL to the public HTTPS origin before placing a call.")
+    connection, token, audio_url = _voice_test_config(db, organization_id, phone)
     try:
-        credentials = decrypt_credentials(connection)
-        token = credentials.get("auth_token")
-        audio_url = credentials.get("voicemail_audio_url")
-        test_phone = credentials.get("voicemail_test_phone")
-        if not token or not audio_url or not test_phone:
-            raise HTTPException(status_code=409, detail="Set the voicemail recording and test number in Communications.")
-        if phone != test_phone:
-            raise HTTPException(status_code=409, detail="This lead must use your configured voicemail test number.")
         audio_snapshot = encrypt_credentials({"audio_url": audio_url})
     except EmailTransportError as exc:
-        raise HTTPException(status_code=503, detail="Twilio credentials are unavailable.") from exc
-    if db.scalar(select(SmsOptOut.id).where(SmsOptOut.organization_id == organization_id, SmsOptOut.phone == phone)):
-        raise HTTPException(status_code=409, detail="This number opted out of contact.")
+        raise HTTPException(status_code=503, detail="Could not store the voicemail recording reference.") from exc
 
     message = ConversationMessage(
         organization_id=organization_id, lead_id=lead.id, direction="outbound", channel="voicemail",

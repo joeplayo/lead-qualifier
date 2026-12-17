@@ -19,7 +19,7 @@ Choose Gmail or Postmark in Communications. See docs/V7_1_EMAIL_AUTOMATION.md fo
 1. Use a voice-capable Twilio number. If your trial account requires recipient verification, verify your own mobile number in Twilio.
 2. Set `APP_BASE_URL` in `.env` to the public HTTPS origin that reaches LeadLift, such as `https://leadlift.example.com`. Restart the server. Twilio receives the voice callback URLs when LeadLift requests the call.
 3. In **Communications**, save your own mobile as the **Voicemail test number** and paste a direct HTTPS URL for the prerecorded MP3 or WAV. The URL must serve audio Twilio can fetch. You can use an already generated AI recording or your own test recording.
-4. Create or open a test lead with that same phone number. Select **Place voicemail test call** and let it ring through to voicemail.
+4. Create or open a test lead with that same phone number. Select **Check voicemail setup** first. This checks LeadLift’s saved configuration, test-number match, and opt-out status without contacting Twilio or placing a call. A pass does not verify Twilio access, public callback reachability, or the audio URL. Then select **Place voicemail test call** and let it ring through to voicemail.
 5. Select **Refresh conversation** for the status, then listen to the actual voicemail on your phone to verify the complete message. The app reports when Twilio requests or finishes playback. Twilio cannot confirm whether the carrier saved the message.
 
 The call starts from the lead record and is limited to the workspace's configured test number. The AI Sales Rep's SMS setting does not place calls. Twilio's answering-machine detection can misclassify an answer. LeadLift plays the recording only when Twilio reports the end of a machine greeting.
