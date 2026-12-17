@@ -24,6 +24,7 @@ from app.models import (
     OutreachTask,
     QualificationJob,
     TwilioInboundReceipt,
+    TwilioVoicemail,
 )
 from app.schemas import (
     BulkLeadAssign,
@@ -131,6 +132,7 @@ def _delete_lead_graph(db: Session, lead: Lead) -> None:
     lead_id = lead.id
     message_ids = select(ConversationMessage.id).where(ConversationMessage.lead_id == lead_id)
     db.execute(delete(MessageAttempt).where(MessageAttempt.message_id.in_(message_ids)))
+    db.execute(delete(TwilioVoicemail).where(TwilioVoicemail.message_id.in_(message_ids)))
     db.execute(update(TwilioInboundReceipt).where(TwilioInboundReceipt.lead_id == lead_id).values(lead_id=None))
     db.execute(delete(AIRepDecision).where(AIRepDecision.lead_id == lead_id))
     db.execute(delete(ConversationMessage).where(ConversationMessage.lead_id == lead_id))

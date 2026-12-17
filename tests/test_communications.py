@@ -1,4 +1,5 @@
 from dataclasses import replace
+from xml.etree.ElementTree import fromstring
 
 import httpx
 import pytest
@@ -212,3 +213,121 @@ def test_inbound_reply_reschedules_only_active_ai(scenario):
         tasks = db.scalars(select(OutreachTask).where(OutreachTask.lead_id == lead_id, OutreachTask.status == "ai_queued")).all()
         assert len(tasks) == 1
         assert json.loads(tasks[0].prompt_json)["trigger_text"] == "Can you send details?"
+
+
+def configure_voicemail(scenario, test_phone="+12025550101"):
+    client, _, lead_id, _, account_sid, _ = scenario
+    response = client.post("/api/v1/communications/twilio", json={
+        "account_sid": account_sid, "sender_phone": "+12025550102",
+        "voicemail_test_phone": test_phone,
+        "voicemail_audio_url": "https://audio.example/greeting.mp3?version=1&clip=test",
+    })
+    assert response.status_code == 200, response.text
+    assert "auth_token" not in response.json()
+    return f"/api/v1/communications/leads/{lead_id}/voicemail"
+
+
+def voice_event(scenario, message_id, event, signed=True, **fields):
+    client, _, _, connection_id, account_sid, token = scenario
+    path = f"/api/v1/communications/twilio/{connection_id}/voicemail/{message_id}/{event}"
+    payload = {"AccountSid": account_sid, "CallSid": "CA" + "1" * 32,
+               "From": "+12025550102", "To": "+12025550101", **fields}
+    signature = RequestValidator(token).compute_signature("https://leadlift.example" + path, payload)
+    return client.post(path, data=payload, headers={"X-Twilio-Signature": signature} if signed else {})
+
+
+def test_voicemail_only_calls_configured_number_and_requires_https(scenario, monkeypatch):
+    client, _, _, _, _, _ = scenario
+    monkeypatch.setattr(communications, "queue_voicemail", lambda *args: pytest.fail("Call should be blocked"))
+    path = configure_voicemail(scenario, "+12025550100")
+    payload = {"request_key": "voice-request-1234567890"}
+    assert client.post(path, json=payload).status_code == 409
+    configure_voicemail(scenario)
+    monkeypatch.setattr(communications, "settings", replace(communications.settings, app_base_url="http://localhost:8000"))
+    assert client.post(path, json=payload).status_code == 409
+
+
+def test_voicemail_provider_request_and_signed_playback(scenario, monkeypatch):
+    from app.services import voice_transport
+    from app.services.ai_rep import _last_outbound, _outbound_count_7d, conversation_payload
+
+    client, sessions, lead_id, _, account_sid, token = scenario
+    path = configure_voicemail(scenario)
+    captured = []
+
+    class FakeClient:
+        def __init__(self, **kwargs): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def post(self, url, **kwargs):
+            captured.append((url, kwargs))
+            return httpx.Response(201, json={"sid": "CA" + "1" * 32, "status": "queued"})
+
+    monkeypatch.setattr(voice_transport.httpx, "Client", FakeClient)
+    payload = {"request_key": "voice-request-1234567890"}
+    first = client.post(path, json=payload)
+    assert first.status_code == 200, first.text
+    assert first.json()["status"] == "queued"
+    assert client.post(path, json=payload).json() == first.json()
+    assert len(captured) == 1
+    url, request = captured[0]
+    assert url.endswith(f"/Accounts/{account_sid}/Calls.json")
+    assert request["auth"] == (account_sid, token)
+    assert request["data"]["To"] == "+12025550101"
+    assert request["data"]["MachineDetection"] == "DetectMessageEnd"
+
+    message_id = first.json()["id"]
+    assert request["data"]["Url"].endswith(f"/{message_id}/answer")
+    assert request["data"]["StatusCallback"].endswith(f"/{message_id}/status")
+    assert voice_event(scenario, message_id, "answer", signed=False, AnsweredBy="machine_end_beep").status_code == 403
+    assert voice_event(scenario, message_id, "answer", To="+12025550103", AnsweredBy="machine_end_beep").status_code == 404
+    response = voice_event(scenario, message_id, "answer", AnsweredBy="machine_end_beep")
+    assert response.status_code == 200, response.text
+    twiml = fromstring(response.content)
+    assert twiml.findtext("Play") == "https://audio.example/greeting.mp3?version=1&clip=test"
+    assert twiml.findtext("Redirect").endswith(f"/{message_id}/played")
+
+    assert voice_event(scenario, message_id, "status", CallStatus="completed").status_code == 204
+    assert client.post(path, json=payload).json()["status"] == "playback_unconfirmed"
+    assert voice_event(scenario, message_id, "played").status_code == 200
+    assert voice_event(scenario, message_id, "status", CallStatus="completed").status_code == 204
+    assert client.post(path, json=payload).json()["status"] == "playback_finished"
+    assert len(captured) == 1
+    with sessions() as db:
+        assert _outbound_count_7d(db, lead_id) == 0
+        assert _last_outbound(db, lead_id) is None
+        assert conversation_payload(db, db.get(Lead, lead_id))[0]["status"] == "playback_finished"
+
+
+@pytest.mark.parametrize(("answered_by", "status"), [("human", "human_answered"), ("unknown", "voicemail_not_detected")])
+def test_early_answer_callback_survives_twilio_response(scenario, monkeypatch, answered_by, status):
+    client, _, _, _, _, _ = scenario
+    path = configure_voicemail(scenario)
+
+    def queue_with_early_answer(connection, token, phone, callback_url):
+        message_id = callback_url.split("/")[-1]
+        response = voice_event(scenario, message_id, "answer", AnsweredBy=answered_by)
+        assert response.status_code == 200, response.text
+        assert [verb.tag for verb in fromstring(response.content)] == ["Hangup"]
+        return "CA" + "1" * 32
+
+    monkeypatch.setattr(communications, "queue_voicemail", queue_with_early_answer)
+    response = client.post(path, json={"request_key": "voice-request-1234567890"})
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == status
+
+
+def test_voicemail_timeout_does_not_place_a_second_call(scenario, monkeypatch):
+    client, _, _, _, _, _ = scenario
+    path = configure_voicemail(scenario)
+    placed = []
+
+    def timeout(*args):
+        placed.append(True)
+        raise communications.DeliveryUnknown("timed out")
+
+    monkeypatch.setattr(communications, "queue_voicemail", timeout)
+    payload = {"request_key": "voice-request-1234567890"}
+    assert client.post(path, json=payload).status_code == 502
+    assert client.post(path, json=payload).json()["status"] == "unknown"
+    assert placed == [True]

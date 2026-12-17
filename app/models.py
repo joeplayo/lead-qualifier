@@ -421,6 +421,16 @@ class MessageAttempt(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class TwilioVoicemail(Base):
+    __tablename__ = "twilio_voicemails"
+
+    message_id: Mapped[str] = mapped_column(ForeignKey("conversation_messages.id", ondelete="CASCADE"), primary_key=True)
+    connection_id: Mapped[str] = mapped_column(ForeignKey("twilio_connections.id", ondelete="CASCADE"), index=True)
+    to_phone: Mapped[str] = mapped_column(String(20))
+    from_phone: Mapped[str] = mapped_column(String(20))
+    credentials_encrypted: Mapped[str] = mapped_column(Text)
+
+
 class TwilioInboundReceipt(Base):
     __tablename__ = "twilio_inbound_receipts"
     __table_args__ = (UniqueConstraint("connection_id", "provider_message_id", name="uq_twilio_inbound_message"),)

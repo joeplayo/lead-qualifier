@@ -483,13 +483,17 @@ Keep the API server and worker running together. PostgreSQL is recommended befor
         <div class="section-head"><div><h2>Communications</h2><p>Connect your messaging providers and contact leads from their records.</p></div></div>
         <div class="ops-grid">
           <div class="panel">
-            <h3>Twilio texting</h3>
-            <p class="muted">Connect a messaging-enabled Twilio number. Your Auth Token is encrypted before it is stored.</p>
+            <h3>Twilio texting and voicemail</h3>
+            <p class="muted">Connect a Twilio number with messaging. Enable voice on the number to test voicemail.</p>
             <div id="twilioSummary" class="paid-note">Loading connection…</div>
             <label>Account SID</label><input id="twilioAccountSid" autocomplete="off" placeholder="AC…">
             <label>Auth Token</label><input id="twilioAuthToken" type="password" autocomplete="new-password">
             <label>Twilio phone number</label><input id="twilioPhone" type="tel" placeholder="+15551234567">
             <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input id="twilioAIEnabled" type="checkbox" style="width:auto"> Allow the AI Sales Rep to send texts when live mode is on</label>
+            <label for="twilioVoicemailPhone">Voicemail test number</label><input id="twilioVoicemailPhone" type="tel" autocomplete="off">
+            <div class="help">Use a number you control with voicemail enabled.</div>
+            <label for="twilioVoicemailAudio">Prerecorded audio URL</label><input id="twilioVoicemailAudio" type="url" placeholder="https://example.com/voicemail.mp3">
+            <div class="help">Twilio needs access to the audio over HTTPS. Open a test lead with your test number to place the call.</div>
             <button id="connectTwilio" class="btn" style="margin-top:12px">Save Twilio connection</button>
             <button id="disconnectTwilio" class="btn ghost" style="margin-top:12px">Disable Twilio</button>
             <div id="twilioMessage" role="status"></div>
@@ -808,13 +812,18 @@ async function loadCommunications(){
   const canConfigure=state.me&&['admin','superuser'].includes(state.me.role);
   $('connectTwilio').disabled=!canConfigure;
   $('disconnectTwilio').disabled=!canConfigure;
+  $('twilioVoicemailPhone').disabled=!canConfigure;
+  $('twilioVoicemailAudio').disabled=!canConfigure;
   if(!canConfigure){$('twilioSummary').textContent='A workspace admin manages provider connections.';return}
   try{
     const [connection,unmatched]=await Promise.all([jfetch('/api/v1/communications/twilio'),jfetch('/api/v1/communications/twilio/unmatched')]);
     $('twilioSummary').textContent=connection.connected?`Settings saved: ${connection.sender_phone}`:'No Twilio number connected.';
     $('disconnectTwilio').disabled=!connection.connected;
     $('twilioAccountSid').value=connection.account_sid||'';$('twilioPhone').value=connection.sender_phone||'';
+    $('twilioAuthToken').placeholder=connection.connected?'Leave blank to keep the saved token':'';
     $('twilioAIEnabled').checked=!!connection.ai_enabled;
+    $('twilioVoicemailPhone').value=connection.voicemail_test_phone||'';
+    $('twilioVoicemailAudio').value=connection.voicemail_audio_url||'';
     $('twilioWebhookInfo').classList.toggle('hidden',!connection.connected);
     if(connection.connected){
       $('twilioInboundUrl').value=connection.inbound_url;
@@ -826,7 +835,12 @@ async function loadCommunications(){
 $('connectTwilio').onclick=async()=>{
   const button=$('connectTwilio');button.disabled=true;$('twilioMessage').textContent='';
   try{
-    await jfetch('/api/v1/communications/twilio',{method:'POST',body:JSON.stringify({account_sid:$('twilioAccountSid').value.trim(),auth_token:$('twilioAuthToken').value,sender_phone:$('twilioPhone').value.trim(),ai_enabled:$('twilioAIEnabled').checked})});
+    const provider={
+      account_sid:$('twilioAccountSid').value.trim(),auth_token:$('twilioAuthToken').value,
+      sender_phone:$('twilioPhone').value.trim(),ai_enabled:$('twilioAIEnabled').checked,
+      voicemail_test_phone:$('twilioVoicemailPhone').value.trim(),voicemail_audio_url:$('twilioVoicemailAudio').value.trim()
+    };
+    await jfetch('/api/v1/communications/twilio',{method:'POST',body:JSON.stringify(provider)});
     $('twilioAuthToken').value='';$('twilioMessage').className='success';$('twilioMessage').textContent='Twilio settings saved. Send a test message to verify them.';await loadCommunications()
   }catch(error){$('twilioMessage').className='error';$('twilioMessage').textContent=error.message}
   finally{button.disabled=false}
@@ -947,11 +961,23 @@ function option(value,current,label=value){
   return `<option value="${esc(value)}"${String(current||'')===String(value)?' selected':''}>${esc(label)}</option>`
 }
 
+const voicemailStatuses={
+  sending:'Requesting call',queued:'Call queued',unknown:'Call status unknown',busy:'Line busy',
+  'no-answer':'No answer',failed:'Call failed',canceled:'Call canceled',human_answered:'Person answered',
+  voicemail_not_detected:'Voicemail not detected',call_completed:'Call ended without a playback result',
+  playback_requested:'Playback requested',playback_unconfirmed:'Playback unconfirmed',
+  playback_finished:'Playback finished'
+};
+function messageStatus(message){
+  return message.channel==='voicemail'?(voicemailStatuses[message.status]||message.status):message.status
+}
+
 async function openLead(id){
   $('drawerBackdrop').classList.add('open');$('leadDrawer').classList.add('open');
   $('drawerBody').innerHTML='<div class="empty">Loading lead…</div>';
   try{
     const manager=canManageLeads();
+    const canTestVoicemail=state.me&&['admin','superuser'].includes(state.me.role);
     const requests=[
       jfetch(`/api/v1/leads/${encodeURIComponent(id)}`),
       jfetch(`/api/v1/outreach/leads/${encodeURIComponent(id)}/ops`),
@@ -1054,7 +1080,7 @@ async function openLead(id){
       ${attrs.length&&!manager?`<div class="detail-block"><h3>Custom attributes</h3><div class="contact-grid">${attrs.map(([k,v])=>`<div class="contact-item"><span>${esc(k)}</span><div>${esc(typeof v==='object'?JSON.stringify(v):v)}</div></div>`).join('')}</div></div>`:''}
       <div class="detail-block">
         <h3>Conversation</h3>
-        <div class="conversation">${conversation.length?conversation.slice(-12).map(m=>`<div class="message ${esc(m.direction)}"><div class="message-meta">${esc(m.direction)} · ${esc(m.channel)} · ${esc(m.status)} · ${esc(dateText(m.created_at))}</div>${esc(m.body)}</div>`).join(''):'<div class="muted">No messages yet.</div>'}</div>
+        <div class="conversation">${conversation.length?conversation.slice(-12).map(m=>`<div class="message ${esc(m.direction)}"><div class="message-meta">${esc(m.direction)} · ${esc(m.channel)} · ${esc(messageStatus(m))} · ${esc(dateText(m.created_at))}</div>${esc(m.body)}</div>`).join(''):'<div class="muted">No messages yet.</div>'}</div>
         <form id="leadMessageForm" style="margin-top:14px">
           <label>Channel</label><select id="leadMessageChannel"><option value="email">Email</option><option value="sms">Text message</option></select>
           <div id="leadSubjectWrap"><label>Subject</label><input id="leadMessageSubject" value="Following up"></div>
@@ -1062,6 +1088,11 @@ async function openLead(id){
           <div class="help">Sending delivers a real message through your connected provider.</div>
           <button class="btn small" id="leadMessageSend" style="margin-top:8px">Send message</button><div id="leadMessageError" class="error" role="status"></div>
         </form>
+        ${canTestVoicemail&&x.phone?`<div style="margin-top:14px">
+          <button type="button" class="btn ghost small" id="testVoicemail">Place voicemail test call</button>
+          <button type="button" class="btn ghost small" id="refreshVoicemailStatus">Refresh conversation</button>
+          <div id="voicemailCallStatus" class="help" role="status"></div>
+        </div>`:''}
       </div>
       <div class="detail-block">
         <h3>AI Sales Rep</h3>
@@ -1093,6 +1124,26 @@ async function openLead(id){
       }catch(error){$('leadMessageError').textContent=error.message}
       finally{if($('leadMessageSend'))$('leadMessageSend').disabled=false}
     };
+    if($('testVoicemail')){
+      const requestKey=crypto.randomUUID();
+      $('refreshVoicemailStatus').onclick=()=>openLead(x.id);
+      $('testVoicemail').onclick=async()=>{
+        if(!window.confirm(`Place a real test call to ${x.phone}? Let it go to voicemail.`))return;
+        const button=$('testVoicemail');
+        const status=$('voicemailCallStatus');
+        button.disabled=true;
+        status.textContent='Requesting call…';
+        try{
+          const result=await jfetch(`/api/v1/communications/leads/${encodeURIComponent(x.id)}/voicemail`,{
+            method:'POST',body:JSON.stringify({request_key:requestKey})
+          });
+          status.textContent=(voicemailStatuses[result.status]||result.status)+'. Refresh the conversation to check for updates.';
+        }catch(error){
+          status.textContent=error.message;
+          button.disabled=false;
+        }
+      };
+    }
     $('requalifyBtn').onclick=()=>requalifyLead(x.id)
   }catch(e){$('drawerBody').innerHTML=`<div class="empty"><strong>Could not load lead</strong>${esc(e.message)}</div>`}
 }
@@ -1291,7 +1342,7 @@ function syncAITestLeadOptions(){
 function renderAIConversation(rows){
   const w=$('aiConversation');if(!w)return;
   if(!rows.length){w.innerHTML='<div class="empty">No AI conversation yet. Start the AI Rep and keep the worker running.</div>';return}
-  w.innerHTML=rows.map(m=>`<div class="message ${esc(m.direction)}"><div class="message-meta">${esc(m.direction)} · ${esc(m.channel)} · ${esc(m.status)} · ${esc(dateText(m.created_at))}</div>${esc(m.body)}</div>`).join('')
+  w.innerHTML=rows.map(m=>`<div class="message ${esc(m.direction)}"><div class="message-meta">${esc(m.direction)} · ${esc(m.channel)} · ${esc(messageStatus(m))} · ${esc(dateText(m.created_at))}</div>${esc(m.body)}</div>`).join('')
 }
 function renderAIDecisions(rows){
   const w=$('aiDecisionHistory');if(!w)return;

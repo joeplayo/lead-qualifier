@@ -91,21 +91,19 @@ def _configured_channels(db: Session, lead: Lead, sandbox_mode: bool) -> list[st
     return result
 
 
-def _recent_messages(db: Session, lead_id: str, limit: int = 20) -> list[ConversationMessage]:
-    rows = list(
-        db.scalars(
-            select(ConversationMessage)
-            .where(ConversationMessage.lead_id == lead_id)
-            .order_by(ConversationMessage.created_at.desc())
-            .limit(limit)
-        ).all()
-    )
+def _recent_messages(
+    db: Session, lead_id: str, limit: int = 20, *, include_voicemail_tests: bool = False,
+) -> list[ConversationMessage]:
+    query = select(ConversationMessage).where(ConversationMessage.lead_id == lead_id)
+    if not include_voicemail_tests:
+        query = query.where(ConversationMessage.channel != "voicemail")
+    rows = list(db.scalars(query.order_by(ConversationMessage.created_at.desc()).limit(limit)).all())
     rows.reverse()
     return rows
 
 
 def conversation_payload(db: Session, lead: Lead, limit: int = 50) -> list[dict]:
-    rows = _recent_messages(db, lead.id, limit=limit)
+    rows = _recent_messages(db, lead.id, limit=limit, include_voicemail_tests=True)
     sms_ids = [row.provider_message_id for row in rows if row.channel == "sms" and row.provider_message_id]
     delivery = {}
     if sms_ids:
@@ -137,7 +135,7 @@ def _context_for_model(db: Session, lead: Lead, trigger: str, trigger_text: str 
     activities = list(
         db.scalars(
             select(LeadActivity)
-            .where(LeadActivity.lead_id == lead.id)
+            .where(LeadActivity.lead_id == lead.id, LeadActivity.channel.is_distinct_from("voicemail"))
             .order_by(LeadActivity.created_at.desc())
             .limit(12)
         ).all()
@@ -319,6 +317,7 @@ def _outbound_count_7d(db: Session, lead_id: str) -> int:
             select(func.count(ConversationMessage.id)).where(
                 ConversationMessage.lead_id == lead_id,
                 ConversationMessage.direction == "outbound",
+                ConversationMessage.channel != "voicemail",
                 ConversationMessage.created_at >= cutoff,
             )
         )
@@ -332,6 +331,7 @@ def _last_outbound(db: Session, lead_id: str) -> ConversationMessage | None:
         .where(
             ConversationMessage.lead_id == lead_id,
             ConversationMessage.direction == "outbound",
+            ConversationMessage.channel != "voicemail",
         )
         .order_by(ConversationMessage.created_at.desc())
         .limit(1)

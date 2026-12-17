@@ -10,6 +10,8 @@ update-windows.cmd "C:\Users\JoePlayo\Projects\LeadLift\leadlift-v7.1"
 
 The updater copies the app and scripts, and puts a backup of the previous code in the existing installation folder. It leaves the existing `.env`, database, and virtual environment in place. Start the server and worker again using the existing folder.
 
+See [COMMUNICATIONS-WINDOWS.md](COMMUNICATIONS-WINDOWS.md) in the extracted ZIP for the SMS and prerecorded voicemail test.
+
 ## New installation
 
 Extract the ZIP and open Command Prompt in the folder containing `requirements.txt`. Python 3.11 or 3.12 is required.
