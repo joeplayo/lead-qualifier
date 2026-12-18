@@ -146,7 +146,7 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
     email = payload.email.strip().lower()
     user = db.scalar(select(User).where(User.email == email))
     if not user or not user.is_active or not verify_password(payload.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Invalid email or password")
+        raise HTTPException(status_code=401, detail="Invalid login or password")
     membership_row = db.execute(
         select(Membership, Organization)
         .join(Organization, Organization.id == Membership.organization_id)

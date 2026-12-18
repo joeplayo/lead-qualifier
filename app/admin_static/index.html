@@ -26,6 +26,10 @@ input:focus,select:focus{border-color:#4f806c;box-shadow:0 0 0 3px rgba(114,226,
 .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:900px}th,td{text-align:left;padding:11px 13px;border-bottom:1px solid var(--line);font-size:11px;vertical-align:middle}th{color:#758092;background:#0d1116;text-transform:uppercase;letter-spacing:.06em;font-size:9px}tr:last-child td{border-bottom:0}
 .badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 7px;font-size:10px;font-weight:800}.badge.superuser{color:#b9f5d8;border-color:#315d49;background:#10271d}.badge.failed{color:#ffc0c8;border-color:#5b2832}.badge.succeeded{color:#b9f5d8;border-color:#315d49}.badge.processing,.badge.retry,.badge.queued{color:#ffe2a1;border-color:#65542f}
 .action-row{display:flex;gap:6px;align-items:center}.inline-select{width:auto;min-width:92px;padding:7px 8px;font-size:11px}.empty{padding:40px;text-align:center;color:var(--muted);font-size:12px}
+.create-user{margin-bottom:18px}.create-user-form{padding:0 17px 16px}
+.create-user-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:0 12px}
+.create-user-form .action-row{margin-top:14px;gap:12px;flex-wrap:wrap}.create-user-form .error{margin-top:0}
+.create-user-form button:disabled{opacity:.6;cursor:wait}
 @media(max-width:900px){.shell{grid-template-columns:1fr}.side{position:relative;height:auto;border-right:0;border-bottom:1px solid var(--line)}.side-bottom{position:static;margin-top:14px}.main{padding:0 16px 40px}.kpis{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
@@ -88,6 +92,29 @@ input:focus,select:focus{border-color:#4f806c;box-shadow:0 0 0 3px rgba(114,226,
       </section>
 
       <section class="view" id="view-users">
+        <div class="panel create-user">
+          <div class="panel-head"><h3>Create user</h3></div>
+          <form id="createUserForm" class="create-user-form">
+            <div class="create-user-fields">
+              <div>
+                <label for="newUserLogin">Username or email</label>
+                <input id="newUserLogin" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="320" required>
+              </div>
+              <div>
+                <label for="newUserPassword">Password</label>
+                <input id="newUserPassword" type="password" autocomplete="new-password" placeholder="At least 10 characters" minlength="10" maxlength="200" required>
+              </div>
+              <div>
+                <label for="newUserWorkspace">Workspace</label>
+                <select id="newUserWorkspace" required><option value="">Select a workspace</option></select>
+              </div>
+            </div>
+            <div class="action-row">
+              <button id="createUserBtn" class="btn" type="submit">Create user</button>
+              <span id="createUserStatus" class="muted" role="status"></span>
+            </div>
+          </form>
+        </div>
         <div class="panel">
           <div class="panel-head"><div><h3>Users</h3><p>Account status and organization membership.</p></div></div>
           <div id="usersTable"></div>
@@ -112,7 +139,10 @@ function dateText(v){if(!v)return '—';try{return new Intl.DateTimeFormat(undef
 async function jfetch(url,opt={}){
   opt.headers={...(opt.body?{'Content-Type':'application/json'}:{}),...(opt.headers||{})};
   const r=await fetch(url,opt);let b=null;try{b=await r.json()}catch{}
-  if(!r.ok)throw new Error((b&&b.detail)||`Request failed (${r.status})`);
+  if(!r.ok){
+    const detail=b?.detail;
+    throw new Error(Array.isArray(detail)?detail.map(item=>item.msg).join('. '):detail||`Request failed (${r.status})`);
+  }
   return b
 }
 async function loadSession(){
@@ -150,7 +180,7 @@ async function refreshAll(){
     state.orgs=orgs;state.users=users;state.jobs=jobs;
     $('kpiOrgs').textContent=overview.organizations;$('kpiUsers').textContent=overview.users;$('kpiLeads').textContent=overview.leads;
     $('kpiHot').textContent=overview.hot_leads;$('kpiActive').textContent=overview.active_jobs;$('kpiFailed').textContent=overview.failed_jobs;
-    renderOrganizations();renderUsers();renderJobs()
+    renderOrganizations();renderUserWorkspaces();renderUsers();renderJobs()
   }catch(e){$('loginError').textContent=e.message}
 }
 function renderOrganizations(){
@@ -168,6 +198,45 @@ async function updateOrgPlan(id,plan){
   try{await jfetch(`/api/v1/admin/organizations/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({plan})});await refreshAll()}
   catch(e){alert(e.message);await refreshAll()}
 }
+function renderUserWorkspaces(){
+  const field=$('newUserWorkspace');
+  const previous=field.value;
+  const workspaces=state.orgs.filter(org=>!org.is_internal);
+  field.replaceChildren(
+    new Option('Select a workspace',''),
+    ...workspaces.map(org=>new Option(org.name,org.id)),
+    new Option('Create a workspace for this user','new')
+  );
+  const defaultWorkspace=workspaces.length>1?'':workspaces[0]?.id??'new';
+  field.value=previous&&[...field.options].some(option=>option.value===previous)?previous:defaultWorkspace;
+}
+$('createUserForm').onsubmit=async event=>{
+  event.preventDefault();
+  const button=$('createUserBtn');
+  const status=$('createUserStatus');
+  const workspace=$('newUserWorkspace');
+  const payload={
+    login:$('newUserLogin').value,
+    password:$('newUserPassword').value,
+    organization_id:workspace.value==='new'?null:workspace.value
+  };
+  status.textContent='';
+  status.classList.remove('error');
+  button.disabled=true;
+  try{
+    const user=await jfetch('/api/v1/admin/users',{method:'POST',body:JSON.stringify(payload)});
+    $('newUserLogin').value='';
+    $('newUserPassword').value='';
+    status.textContent=`Created ${user.login} in ${user.organization_name}.`;
+    await refreshAll();
+    if([...workspace.options].some(option=>option.value===user.organization_id))workspace.value=user.organization_id;
+  }catch(error){
+    status.classList.add('error');
+    status.textContent=error.message;
+  }finally{
+    button.disabled=false;
+  }
+};
 function renderUsers(){
   if(!state.users.length){$('usersTable').innerHTML='<div class="empty">No users found.</div>';return}
   $('usersTable').innerHTML=`<div class="table-wrap"><table><thead><tr><th>Login</th><th>Role</th><th>Organization</th><th>Status</th><th>Created</th><th>Action</th></tr></thead><tbody>${

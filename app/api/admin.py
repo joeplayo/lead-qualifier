@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -7,6 +8,7 @@ from app.models import Lead, Membership, Organization, QualificationJob, User
 from app.presets import PRESETS
 from app.schemas import (
     AdminOrganizationUpdate,
+    AdminUserCreate,
     AdminUserUpdate,
     OrganizationCreate,
     OrganizationCreated,
@@ -14,6 +16,7 @@ from app.schemas import (
 from app.security import (
     Principal,
     hash_api_key,
+    hash_password,
     new_org_api_key,
     require_admin,
     require_superuser,
@@ -131,6 +134,18 @@ def admin_update_organization(
     }
 
 
+def _admin_user_row(user: User, membership: Membership, org: Organization) -> dict:
+    return {
+        "id": user.id,
+        "login": user.email,
+        "is_active": user.is_active,
+        "role": membership.role,
+        "organization_id": org.id,
+        "organization_name": org.name,
+        "created_at": user.created_at,
+    }
+
+
 @router.get("/users")
 def admin_users(
     _: Principal = Depends(require_superuser),
@@ -142,15 +157,44 @@ def admin_users(
         .join(Organization, Organization.id == Membership.organization_id)
         .order_by(User.created_at.desc(), Membership.id)
     ).all()
-    return [{
-        "id": user.id,
-        "login": user.email,
-        "is_active": user.is_active,
-        "role": membership.role,
-        "organization_id": org.id,
-        "organization_name": org.name,
-        "created_at": user.created_at,
-    } for user, membership, org in memberships]
+    return [_admin_user_row(user, membership, org) for user, membership, org in memberships]
+
+
+@router.post("/users", status_code=status.HTTP_201_CREATED)
+def admin_create_user(
+    payload: AdminUserCreate,
+    _: Principal = Depends(require_superuser),
+    db: Session = Depends(get_db),
+):
+    login = payload.login.strip().lower()
+    if not login or len(login) > 320 or any(c.isspace() or not c.isprintable() for c in login):
+        raise HTTPException(status_code=422, detail="Enter a username or email up to 320 characters with no spaces.")
+
+    create_workspace = payload.organization_id is None
+    if create_workspace:
+        org = Organization(name=login[:200], industry="custom", api_key_hash=hash_api_key(new_org_api_key()))
+    else:
+        org = db.get(Organization, payload.organization_id)
+        if org is None or org.name == SYSTEM_ORG_NAME:
+            raise HTTPException(status_code=404, detail="Workspace not found.")
+
+    user = User(email=login, password_hash=hash_password(payload.password))
+    membership = Membership(user=user, organization=org, role="admin" if create_workspace else "user")
+    db.add(membership)
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        if db.scalar(select(User.id).where(User.email == login)) is not None:
+            raise HTTPException(status_code=409, detail="That username or email is already in use.") from exc
+        raise
+
+    if create_workspace:
+        preset = PRESETS[org.industry]
+        replace_active_profile(db, org.id, preset["name"], preset)
+    else:
+        db.commit()
+    return _admin_user_row(user, membership, org)
 
 
 @router.patch("/users/{user_id}")

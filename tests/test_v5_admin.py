@@ -1,16 +1,21 @@
 from dataclasses import replace
 from pathlib import Path
 
+import httpx
 import pytest
 
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db import Base
+from app.api import admin, auth
+from app.db import Base, get_db
 from app.models import Membership, Organization, User
 from app.security import _principal_from_session, create_session, hash_api_key, hash_password, new_org_api_key, verify_password
-from app.services import superuser
+from app.services import billing, superuser
+from app.services.profiles import active_profile_for_org
 from app.services.superuser import ensure_local_superuser
 
 
@@ -35,6 +40,30 @@ def bootstrap_settings(monkeypatch):
     )
     monkeypatch.setattr(superuser, "settings", configured)
     return configured
+
+
+@pytest.fixture
+def admin_console(bootstrap_settings):
+    with memory_session() as db:
+        ensure_local_superuser(db)
+        db.commit()
+        sessions = sessionmaker(bind=db.bind)
+
+        def test_db():
+            with sessions() as session:
+                yield session
+
+        app = FastAPI()
+        app.include_router(admin.router, prefix="/api/v1")
+        app.include_router(auth.router, prefix="/api/v1")
+        app.dependency_overrides[get_db] = test_db
+        with TestClient(app, base_url="https://testserver") as client:
+            login = client.post("/api/v1/auth/login", json={
+                "email": bootstrap_settings.bootstrap_superuser_username,
+                "password": bootstrap_settings.bootstrap_superuser_password,
+            })
+            assert login.status_code == 200
+            yield client, db
 
 
 def test_no_implicit_admin_without_opt_in(monkeypatch, bootstrap_settings):
@@ -112,6 +141,64 @@ def test_regular_user_cannot_target_unrelated_organization():
 
     token = create_session(db, user)
     assert _principal_from_session(db, token, other.id) is None
+
+
+def test_admin_creates_username_only_account_in_existing_workspace(admin_console):
+    client, db = admin_console
+    organization = Organization(name="Customer", industry="custom", api_key_hash=hash_api_key(new_org_api_key()))
+    db.add(organization)
+    db.flush()
+    organization_id = organization.id
+    db.commit()
+
+    password = "test-keith-password"
+    created = client.post("/api/v1/admin/users", json={
+        "organization_id": organization_id, "login": "  KeITh  ", "password": password,
+    })
+    assert created.status_code == 201
+    assert created.json()["login"] == "keith"
+    assert created.json()["role"] == "user"
+    assert password not in created.text
+
+    signed_in = client.post("/api/v1/auth/login", json={"email": "keith", "password": password})
+    assert signed_in.status_code == 200
+    assert signed_in.json()["organization_id"] == organization_id
+    forbidden = client.post("/api/v1/admin/users", json={"login": "someone", "password": password})
+    assert forbidden.status_code == 403
+
+
+def test_admin_creates_first_workspace_and_rejects_duplicate_login(admin_console):
+    client, db = admin_console
+    payload = {"login": "jo", "password": "test-only-password"}
+
+    created = client.post("/api/v1/admin/users", json=payload)
+    assert created.status_code == 201
+    account = created.json()
+    assert account["role"] == "admin"
+    assert account["organization_name"] == "jo"
+    assert client.post("/api/v1/admin/users", json=payload).status_code == 409
+    assert len(db.scalars(select(Organization).where(Organization.name == "jo")).all()) == 1
+    assert active_profile_for_org(db, account["organization_id"]) is not None
+    db.rollback()
+
+    signed_in = client.post("/api/v1/auth/login", json={"email": "jo", "password": payload["password"]})
+    assert signed_in.status_code == 200
+    assert signed_in.json()["organization_id"] == account["organization_id"]
+
+
+@pytest.mark.parametrize(("login", "expected_email"), [("keith", None), ("keith@example.com", "keith@example.com")])
+def test_stripe_checkout_prefills_email_when_login_is_an_email(monkeypatch, login, expected_email):
+    monkeypatch.setattr(billing, "settings", replace(
+        billing.settings, stripe_secret_key="test-only-key", stripe_price_starter="price_test",
+    ))
+
+    def checkout_response(url, *, data, **kwargs):
+        assert data.get("customer_email") == expected_email
+        return httpx.Response(200, json={"url": "https://checkout.example.com/test"})
+
+    monkeypatch.setattr(billing.httpx, "post", checkout_response)
+    org = Organization(id="test-workspace")
+    assert billing.create_checkout(org, login, "starter") == "https://checkout.example.com/test"
 
 
 def test_admin_ui_and_dashboard_superuser_link_present():
