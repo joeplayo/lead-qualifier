@@ -52,7 +52,7 @@ def create_checkout(org: Organization, user_email: str, plan: str) -> str:
     }
     if org.stripe_customer_id:
         data["customer"] = org.stripe_customer_id
-    else:
+    elif "@" in user_email:
         data["customer_email"] = user_email
     try:
         response = httpx.post(
