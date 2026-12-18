@@ -19,7 +19,7 @@ class RegisterRequest(BaseModel):
     industry: str = Field(default="custom", max_length=100)
 
 class LoginRequest(BaseModel):
-    email: str = Field(min_length=5, max_length=320)
+    email: str = Field(min_length=1, max_length=320)
     password: str = Field(min_length=1, max_length=200)
 
 
@@ -193,6 +193,12 @@ class NotificationEndpointRead(BaseModel):
     url: str
     active: bool
     has_signing_secret: bool
+
+
+class AdminUserCreate(BaseModel):
+    login: str = Field(min_length=1, max_length=320)
+    password: str = Field(min_length=10, max_length=200)
+    organization_id: str | None = Field(default=None, min_length=1, max_length=36)
 
 
 class AdminUserUpdate(BaseModel):
